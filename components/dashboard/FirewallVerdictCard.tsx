@@ -100,7 +100,7 @@ export function FirewallVerdictCard({ result }: { result: SandboxScenarioResult 
                 <span>{reason}</span>
               </motion.li>
             ))}
-            {reasons.length === 0 ? <li className="text-sm text-fog-300">No rule objected \u2014 clean request.</li> : null}
+            {reasons.length === 0 ? <li className="text-sm text-fog-300">No rule objected — clean request.</li> : null}
           </ul>
           {llm_enriched ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] text-violet-300">
@@ -135,7 +135,7 @@ export function FirewallVerdictCard({ result }: { result: SandboxScenarioResult 
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 font-mono text-xs sm:grid-cols-3 lg:grid-cols-6">
           <div className="min-w-0">
             <dt className="text-fog-500">Merchant</dt>
-            <dd className="truncate text-fog-100">{txn.transaction?.description ?? '\u2014'}</dd>
+            <dd className="truncate text-fog-100">{txn.transaction?.description ?? '—'}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-fog-500">Amount</dt>
@@ -174,7 +174,7 @@ export function FirewallVerdictCard({ result }: { result: SandboxScenarioResult 
             animate={{ opacity: 1, y: 0 }}
             className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-100"
           >
-            <ShieldAlert className="h-4 w-4" /> Vetoed by deterministic rules \u2014 Vibed declined the sandbox charge. Nothing left the virtual card.
+            <ShieldAlert className="h-4 w-4" /> Vetoed by deterministic rules — Vibed declined the sandbox charge. Nothing left the virtual card.
           </motion.p>
         ) : (
           <motion.p
@@ -182,7 +182,7 @@ export function FirewallVerdictCard({ result }: { result: SandboxScenarioResult 
             animate={{ opacity: 1, y: 0 }}
             className="mt-4 flex items-center gap-2 rounded-xl border border-mint-500/30 bg-mint-500/10 px-3 py-2 text-xs text-mint-100"
           >
-            <FlaskConical className="h-4 w-4" /> Cleared every rule \u2014 Vibed approved the sandbox charge and it landed on the virtual card.
+            <FlaskConical className="h-4 w-4" /> Cleared every rule — Vibed approved the sandbox charge and it landed on the virtual card.
           </motion.p>
         )}
       </AnimatePresence>

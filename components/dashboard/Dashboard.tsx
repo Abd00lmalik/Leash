@@ -42,7 +42,7 @@ export function Dashboard() {
   const activeCard = detailQ.data?.card ?? listCard;
   const cards = useMemo(() => list.map((c) => (c.id === activeCard?.id && activeCard ? activeCard : c)), [list, activeCard]);
 
-  // Reveal state lives in memory only \u2014 never localStorage.
+  // Reveal state lives in memory only — never localStorage.
   const [flipped, setFlipped] = useState(false);
   const [reveal, setReveal] = useState<RevealDetails | null>(null);
   const [revealLoading, setRevealLoading] = useState(false);
@@ -108,7 +108,7 @@ export function Dashboard() {
         <section id="overview" className="scroll-mt-28">
           {cardsQ.error && !cardsQ.data ? (
             <InlineNotice tone="rose" className="mb-4">
-              <strong className="font-semibold text-rose-100">{cardsQ.error.code}</strong> \u2014 {cardsQ.error.message}
+              <strong className="font-semibold text-rose-100">{cardsQ.error.code}</strong> — {cardsQ.error.message}
               <button type="button" onClick={() => void refreshAll()} className="ml-2 underline underline-offset-4 hover:text-rose-50">
                 Retry
               </button>
@@ -145,7 +145,7 @@ export function Dashboard() {
               />
             )}
             <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-fog-600 sm:text-left">
-              Swipe or tap a card to bring it forward \u00b7 hover for glare
+              Swipe or tap a card to bring it forward · hover for glare
             </p>
           </div>
           <div className="min-w-0">

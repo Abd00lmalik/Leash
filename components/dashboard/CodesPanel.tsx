@@ -50,7 +50,7 @@ export function CodesPanel({ cardId }: { cardId: string }) {
           </span>
           <div>
             <h3 className="font-display text-sm font-semibold text-fog-100">Verification codes</h3>
-            <p className="text-[11px] text-fog-500">3-D Secure &amp; OTP \u00b7 last 30 minutes</p>
+            <p className="text-[11px] text-fog-500">3-D Secure &amp; OTP · last 30 minutes</p>
           </div>
         </div>
         <button

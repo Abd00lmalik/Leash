@@ -21,8 +21,8 @@ const EXAMPLES: Example[] = [
     score: 94,
     verdict: 'veto',
     rules: [
-      { label: 'Lookalike domain \u2014 embeds \u201caws\u201d in an unrelated host', ok: false },
-      { label: 'Not the virtual card\u2019s allowed merchant', ok: false },
+      { label: 'Lookalike domain — embeds “aws” in an unrelated host', ok: false },
+      { label: 'Not the virtual card’s allowed merchant', ok: false },
       { label: 'Amount within the $50 spend cap', ok: true },
     ],
   },
@@ -56,7 +56,7 @@ export function AttackPreview() {
   return (
     <div className="glass-panel relative overflow-hidden rounded-3xl p-5 sm:p-6">
       <div className="mb-4 flex items-center justify-between">
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-fog-400">Firewall \u00b7 live preview</span>
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-fog-400">Firewall · live preview</span>
         <div className="flex items-center gap-1.5">
           {EXAMPLES.map((e, i) => (
             <button
@@ -138,7 +138,7 @@ export function AttackPreview() {
       </div>
       <div className="mt-4 flex items-center gap-2 text-xs text-fog-500">
         <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-br from-mint-500 to-cyan-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-        <span>Deterministic rules decide \u2014 the LLM can only escalate, never approve.</span>
+        <span>Deterministic rules decide — the LLM can only escalate, never approve.</span>
       </div>
     </div>
   );

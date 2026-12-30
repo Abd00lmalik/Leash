@@ -133,7 +133,7 @@ export function ActivityFeed({
     <GlassPanel className="p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-violet-300">Live webhooks \u00b7 audit trail</p>
+          <p className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-violet-300">Live webhooks · audit trail</p>
           <h2 className="font-display text-2xl font-semibold tracking-[-0.025em] text-fog-100">Activity</h2>
           <p className="mt-1 text-sm text-fog-300">
             Every Vibed event lands here: {summary.vetoes} veto{summary.vetoes === 1 ? '' : 's'}, {summary.declines} decline{summary.declines === 1 ? '' : 's'}.
@@ -182,7 +182,7 @@ export function ActivityFeed({
         </div>
       ) : visible.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-fog-400">
-          {filter === 'all' ? 'No events yet \u2014 issue a virtual card or run a sandbox scenario to see webhooks stream in.' : 'Nothing matches this filter yet.'}
+          {filter === 'all' ? 'No events yet — issue a virtual card or run a sandbox scenario to see webhooks stream in.' : 'Nothing matches this filter yet.'}
         </p>
       ) : (
         <ul className="mt-4 space-y-2">
@@ -208,8 +208,8 @@ export function ActivityFeed({
                       {event.status ? <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fog-500">{event.status}</span> : null}
                     </div>
                     <p className="mt-0.5 truncate font-mono text-xs text-fog-400">
-                      {card ? `${card.label?.trim() || 'Virtual card'} \u00b7 \u00b7\u00b7\u00b7${card.last4 ?? '\u00b7\u00b7\u00b7\u00b7'}` : event.vibed_card_id ?? '\u2014'}
-                      {event.merchant ? ` \u00b7 ${event.merchant}` : ''}
+                      {card ? `${card.label?.trim() || 'Virtual card'} · ····${card.last4 ?? '····'}` : event.vibed_card_id ?? '—'}
+                      {event.merchant ? ` · ${event.merchant}` : ''}
                     </p>
                     {event.event_type === 'card.otp' && event.otp_code ? (
                       <div className="mt-2 flex items-center gap-2">

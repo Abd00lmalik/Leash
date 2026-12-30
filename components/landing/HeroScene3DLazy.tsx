@@ -27,7 +27,7 @@ function decideMode(): 'webgl' | 'fallback' {
   const gpuBacked = detectWebGL(true);
   if (override === '0') return 'fallback';
   if (override === '1') return gpuBacked || detectWebGL(false) ? 'webgl' : 'fallback';
-  // Graceful degradation: no GPU-backed WebGL, very little RAM, or reduced motion \u2192 CSS-3D hero.
+  // Graceful degradation: no GPU-backed WebGL, very little RAM, or reduced motion → CSS-3D hero.
   const nav = navigator as Navigator & { deviceMemory?: number };
   const lowMemory = (nav.deviceMemory ?? 8) <= 2;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

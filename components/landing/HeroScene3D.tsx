@@ -63,7 +63,7 @@ function useFaceTexture(): THREE.CanvasTexture | null {
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Fine guilloch\u00e9 arcs
+    // Fine guilloché arcs
     ctx.strokeStyle = 'rgba(148,163,184,0.08)';
     ctx.lineWidth = 1;
     for (let r = 120; r <= 520; r += 22) {
@@ -84,7 +84,7 @@ function useFaceTexture(): THREE.CanvasTexture | null {
     ctx.fillText('only openai.com', 68, 570);
     ctx.fillStyle = '#E6EDF3';
     ctx.font = `500 34px ${mono}`;
-    ctx.fillText('\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 1996', 68, 520);
+    ctx.fillText('•••• •••• •••• 1996', 68, 520);
     ctx.textAlign = 'right';
     ctx.font = `600 30px ${mono}`;
     ctx.fillStyle = '#FFFFFF';

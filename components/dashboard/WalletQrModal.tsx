@@ -35,7 +35,7 @@ export function WalletQrModal({ open, onClose, cardId }: { open: boolean; onClos
         const result = await request<WalletCodeResponse>(`/api/cards/${cardId}/wallet-code`, { method: 'POST' });
         if (cancelled) return;
         if (coarse && result.wallet_link) {
-          // Phones: open the wallet directly \u2014 no QR needed.
+          // Phones: open the wallet directly — no QR needed.
           window.open(result.wallet_link, '_blank', 'noopener,noreferrer');
           onClose();
           return;
@@ -59,7 +59,7 @@ export function WalletQrModal({ open, onClose, cardId }: { open: boolean; onClos
       onClose={onClose}
       icon={<Fingerprint className="h-5 w-5" />}
       title="Add to Apple Pay / Google Pay"
-      description="Scan with your phone camera \u2014 Apple Wallet or Google Wallet opens and adds this virtual card."
+      description="Scan with your phone camera — Apple Wallet or Google Wallet opens and adds this virtual card."
       size="md"
     >
       {loading || !data ? (
@@ -81,8 +81,8 @@ export function WalletQrModal({ open, onClose, cardId }: { open: boolean; onClos
       ) : (
         <div className="space-y-3">
           <p className="text-sm leading-relaxed text-fog-300">
-            This virtual card must be added by hand: in Apple Wallet tap <span className="text-fog-100">+ \u203a Debit or Credit Card</span>, in Google
-            Wallet tap <span className="text-fog-100">Add to Wallet \u203a Payment card</span>, then type the details from \u201cShow card details\u201d.
+            This virtual card must be added by hand: in Apple Wallet tap <span className="text-fog-100">+ › Debit or Credit Card</span>, in Google
+            Wallet tap <span className="text-fog-100">Add to Wallet › Payment card</span>, then type the details from “Show card details”.
           </p>
           {data.note ? <p className="text-xs text-fog-500">{data.note}</p> : null}
           <GradientButton variant="glass" icon={<Smartphone className="h-4 w-4" />} onClick={onClose} fullWidth>

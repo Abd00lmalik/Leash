@@ -22,7 +22,7 @@ function MiniPolicy() {
       {[
         { t: 'allowed_merchant: openai.com', ok: true },
         { t: 'max_spend_usd: 25', ok: true },
-        { t: 'activation_pending \u2192 active', ok: true },
+        { t: 'activation_pending → active', ok: true },
       ].map((row) => (
         <div key={row.t} className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11px] text-fog-300">
           <span className={`h-1.5 w-1.5 rounded-full ${row.ok ? 'bg-mint-500' : 'bg-rose-500'}`} />
@@ -41,11 +41,11 @@ function MiniRules() {
         <span className="font-display text-xs font-bold text-rose-300">VETO</span>
       </div>
       <div className="flex items-center justify-between rounded-lg border border-mint-500/30 bg-mint-500/10 px-2.5 py-1.5 text-[11px]">
-        <span className="truncate font-mono text-fog-100">openai.com \u00b7 $12</span>
+        <span className="truncate font-mono text-fog-100">openai.com · $12</span>
         <span className="font-display text-xs font-bold text-mint-300">ALLOW</span>
       </div>
       <div className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px]">
-        <span className="truncate font-mono text-fog-100">wire immediately\u2026</span>
+        <span className="truncate font-mono text-fog-100">wire immediately…</span>
         <span className="font-display text-xs font-bold text-rose-300">VETO</span>
       </div>
     </div>
@@ -55,9 +55,9 @@ function MiniRules() {
 function MiniFeed() {
   const rows = [
     { t: 'firewall.veto', tone: 'text-rose-300' },
-    { t: 'card.otp \u00b7 payment_3ds', tone: 'text-amber-300' },
-    { t: 'card.transaction \u00b7 -$12.00', tone: 'text-fog-100' },
-    { t: 'topup.completed \u00b7 +$10.00', tone: 'text-mint-300' },
+    { t: 'card.otp · payment_3ds', tone: 'text-amber-300' },
+    { t: 'card.transaction · -$12.00', tone: 'text-fog-100' },
+    { t: 'topup.completed · +$10.00', tone: 'text-mint-300' },
   ];
   return (
     <div className="space-y-1.5">
@@ -82,7 +82,7 @@ const STEPS: Step[] = [
   {
     n: '01',
     title: 'Issue Disposable Virtual Card',
-    desc: 'One exact-amount virtual card per request \u2014 locked to a single merchant and a hard spend cap, funded from your Vibed API balance.',
+    desc: 'One exact-amount virtual card per request — locked to a single merchant and a hard spend cap, funded from your Vibed API balance.',
     icon: <CreditCard className="h-5 w-5" />,
     visual: (
       <div className="relative aspect-[1.586] w-full max-w-[260px]">
