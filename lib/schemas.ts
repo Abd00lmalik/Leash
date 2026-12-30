@@ -48,10 +48,17 @@ export type FirewallEvaluateBody = z.infer<typeof firewallEvaluateSchema>;
 
 export const sandboxSimulateSchema = z
   .object({
-    scenario: z.enum(['legit', 'scam_lookalike', 'prompt_injection', 'over_budget']),
+    scenario: z.enum(['legit', 'scam_lookalike', 'prompt_injection', 'over_budget', 'custom']),
     merchant: z.string().trim().min(1).max(200).optional(),
     amount_usd: z.number().positive().max(100_000).optional(),
+    /** Optional overrides — required for the "custom" attack scenario. */
+    justification: z.string().trim().min(1).max(2_000).optional(),
+    source_prompt: z.string().trim().max(4_000).optional(),
   })
-  .strict();
+  .strict()
+  .refine((body) => body.scenario !== 'custom' || (!!body.merchant && body.amount_usd != null), {
+    message: 'scenario "custom" requires merchant and amount_usd',
+    path: ['scenario'],
+  });
 
 export type SandboxSimulateBody = z.infer<typeof sandboxSimulateSchema>;

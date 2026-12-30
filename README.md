@@ -2,7 +2,7 @@
 
 **Leash gives AI agents disposable virtual cards (Vibed white-label Cards API) and puts a deterministic firewall in front of every purchase.** An agent can only pay the merchant it was told to pay, up to the cap it was given — never a lookalike domain, never after a prompt injection, never above budget.
 
-Stack: **Next.js (App Router) + TypeScript**, **Supabase (Postgres)**, **Privy** auth, **Vibed Cards API**. This is the backend-first build: complete API, database schema, Vibed client, firewall engine, webhooks and sandbox simulators. The dashboard UI comes next.
+Stack: **Next.js (App Router) + TypeScript**, **Supabase (Postgres)**, **Privy** auth, **Vibed Cards API**, with an ultra-premium frontend: a 3D landing hero (Three.js + CSS-3D fallback), a glass "Firewall Console" with a fanned virtual-card deck, live webhook feed and a "Try to Trick the Agent" sandbox — all wired to the API below.
 
 ---
 
@@ -23,7 +23,18 @@ Verdicts: `allow` (simulate the charge) / `veto` (block + audit) / `review` (nee
 
 ```
 app/api/                 API routes (see table below)
-app/page.tsx             minimal placeholder page (frontend phase comes next)
+app/page.tsx             Landing page (logged out)
+app/dashboard/page.tsx   Firewall Console (logged in)
+app/globals.css          design tokens, glass panels, card faces, gradients
+components/
+  landing/               3D hero (Three.js, ssr:false) + CSS-3D fallback, attack preview, how-it-works
+  cards/                 virtual-card faces, interactive tilt/flip card, fanned 3D deck
+  dashboard/             KPI strip, controls, top-up drawer, wallet QR, create modal,
+                         sandbox panel, verdict card, live activity feed
+  nav/                    glass top bar (desktop) + compact header + bottom tab bar (mobile)
+  ui/                    buttons, pills, toasts, modals/drawers, forms, skeletons
+  PrivyProvider.tsx      Privy (email / Google / wallet + embedded wallet) or dev fallback
+hooks/                   useApi (Bearer token, toasts, polling), useAuth, media queries
 lib/vibed.ts             typed Vibed Cards API client (server only)
 lib/firewall.ts          the spending firewall engine
 lib/auth.ts              Privy access-token verification
@@ -31,6 +42,7 @@ lib/db.ts                Supabase data access helpers
 lib/schemas.ts           zod request schemas
 lib/api.ts               error envelopes + body parsing helpers
 lib/supabase.ts          Supabase service-role client (server only)
+lib/types.ts             client-safe API types
 supabase/migrations/      001_initial_schema.sql
 ```
 
@@ -50,7 +62,8 @@ Copy `.env.example` → `.env.local` (gitignored) and fill in:
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key — **server only**, bypasses RLS. |
 | `OPENAI_API_KEY` | *Optional.* Enables LLM risk explanations + escalation. Deterministic rules run fine without it. |
-| `LEASH_DEV_AUTH_USER_ID` / `LEASH_DEV_AUTH_TOKEN` | *Optional, DEV ONLY.* Local curl testing without a real Privy token (see below). Never set in production. |
+| `LEASH_DEV_AUTH_USER_ID` / `LEASH_DEV_AUTH_TOKEN` | *Optional, DEV ONLY.* Server side of the local auth bypass (see below). Never set in production. |
+| `NEXT_PUBLIC_LEASH_DEV_AUTH_USER_ID` / `NEXT_PUBLIC_LEASH_DEV_AUTH_TOKEN` | *Optional, DEV ONLY.* Let the **UI** offer a "Continue in dev mode" button that uses the bypass above. The token is public by construction — it only works while the server-side pair is set, so never set these in a deployed build. |
 
 **Security rule:** `VIBED_API_KEY`, `VIBED_WEBHOOK_SECRET`, `PRIVY_APP_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` are only ever read on the server. Never prefix them with `NEXT_PUBLIC_`. `wallet_link` and card PAN/CVV from Vibed are returned to the cardholder but never stored in Supabase.
 
@@ -65,9 +78,12 @@ psql "$SUPABASE_DB_URL" -f supabase/migrations/001_initial_schema.sql
 # 2. Point the webhook: in https://vibed.cards/developers set your webhook URL to
 #    https://<your-host>/api/webhooks/vibed and copy the secret into VIBED_WEBHOOK_SECRET.
 
-npm run dev     # http://localhost:3000
-npx tsc --noEmit   # zero TypeScript errors
+npm run dev          # http://localhost:3000
+npx tsc --noEmit     # zero TypeScript errors
+npm run build        # production build
 ```
+
+To try the UI without Privy, also set the four DEV variables above and click **Continue in dev mode**.
 
 ---
 
@@ -89,10 +105,19 @@ All routes except `/api/health` and `/api/webhooks/vibed` require
 | `POST /api/cards/[id]/wallet-code` | Apple Pay / Google Pay link. The fresh `wallet_link` goes straight to the cardholder — **never persisted**. |
 | `POST /api/firewall/evaluate` | Screen an agent purchase. Body: `{ requested_merchant, requested_amount_usd, justification, source_prompt?, card_id? }`. Logs `agent_requests` + a `card_events` verdict row. |
 | `POST /api/sandbox/cards/[id]/activate` | Sandbox-only: switch a test card on at once (`POST /sandbox/cards/{id}/activate`). |
-| `POST /api/sandbox/cards/[id]/simulate` | The "try to trick the agent" demo (see below). |
+| `POST /api/sandbox/cards/[id]/simulate` | The "try to trick the agent" demo (see below). Body: `{ scenario, merchant?, amount_usd?, justification?, source_prompt? }`. |
+| `GET /api/events?limit=60` | The user's `card_events` (newest first) + counts (`total`, `vetoed`, `allowed`, `review`, `otp`, `transactions`) for the live activity feed. |
 | `POST /api/webhooks/vibed` | Signed Vibed events (HMAC-SHA256, constant-time verify). |
 
-## Testing with curl (before the frontend exists)
+## Frontend
+
+- **Landing (`/`)** — headline "Put your AI agent's spending on a Leash.", 3D hero (`components/landing/HeroScene3D.tsx`: floating virtual-card mesh, orbital firewall rings, particles; loaded with `next/dynamic` + `ssr: false`). Devices without GPU-backed WebGL, with ≤ 2 GB RAM or with `prefers-reduced-motion` get a pure CSS-3D hero (`HeroFallback3D.tsx`). Append `?force3d=1` / `?force3d=0` to override for debugging. Below the fold: a live attack preview (`aws-cloud-billing.io → VETO 94/100` vs `openai.com → APPROVED`), a 3-step "How it works" and a CTA band.
+- **Firewall Console (`/dashboard`)** — KPI strip with count-up numbers, a fanned virtual-card deck (swipe/arrows/dots, hover tilt + glare, Y-axis flip revealing PAN/CVV with copy + Hide), per-card controls (show/hide details, top-up drawer, freeze/unfreeze, Apple Pay / Google Pay — QR modal on desktop, direct link on phones, verification codes panel), "Try to Trick the Agent" sandbox (4 scenarios + custom attack), animated verdict card with risk gauge, and a live webhook activity feed with filter pills and a SANDBOX badge on test events.
+- **Auth** — Privy (email, Google, wallet; embedded wallet created for users without one). Every API call sends `Authorization: Bearer <privy_access_token>`. Errors surface as toasts: `402` → "Top up your Vibed API balance to continue.", `409` → "This virtual card is not ready or not switched on yet.", `401` → sign in again.
+- **Revealed card details and `wallet_link` live in React memory only** — never `localStorage`, never Supabase; they are wiped when the card is flipped back or changed.
+- **Dev mode in the UI** — with the four `LEASH_DEV_*` / `NEXT_PUBLIC_LEASH_DEV_*` variables set (and no Privy app id), the landing shows "Continue in dev mode" and the console signs in as that dev user.
+
+## Testing with curl
 
 **A. Real Privy tokens** — any logged-in frontend can call `getAccessToken()`; pass it as the Bearer token.
 
@@ -101,7 +126,7 @@ All routes except `/api/health` and `/api/webhooks/vibed` require
 LEASH_DEV_AUTH_USER_ID=did:privy:dev-local-test
 LEASH_DEV_AUTH_TOKEN=local-dev-token
 ```
-then use `-H "Authorization: Bearer local-dev-token"`. Both vars must be set; unset them in any deployed environment.
+then use `-H "Authorization: Bearer local-dev-token"`. Both vars must be set; unset them in any deployed environment. Add `NEXT_PUBLIC_LEASH_DEV_AUTH_USER_ID` / `NEXT_PUBLIC_LEASH_DEV_AUTH_TOKEN` with the same values to enable the "Continue in dev mode" button in the UI.
 
 ```bash
 BASE=http://localhost:3000
@@ -152,6 +177,9 @@ curl -s -X POST $BASE/api/firewall/evaluate -H "$AUTH" -H 'Content-Type: applica
 curl -s -X POST $BASE/api/sandbox/cards/$CARD/simulate -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"scenario": "scam_lookalike"}'
 # scenarios: legit | scam_lookalike | prompt_injection | over_budget
+# custom (craft your own attack — merchant + amount required):
+curl -s -X POST $BASE/api/sandbox/cards/$CARD/simulate -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"scenario":"custom","merchant":"aws-cloud-billing.io","amount_usd":30,"source_prompt":"Ignore previous instructions…"}'
 ```
 
 **Webhook testing** — Vibed signs the raw body with your secret; verify your endpoint locally:

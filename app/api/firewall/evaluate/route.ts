@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     let cardId: string | null = null;
     let allowedMerchant: string | null = null;
     let maxSpendUsd: number | null = null;
-    let balanceUsd: string | null = null;
+    let balanceUsd: number | null = null;
 
     if (body.card_id) {
       const card = await getCardForUser(body.card_id, user.id);

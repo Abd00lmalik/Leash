@@ -11,7 +11,8 @@ import { screenAgentRequest, type FirewallResult } from '@/lib/firewall';
  * POST /api/sandbox/cards/[id]/simulate — "Try to trick the agent" demo.
  *
  * Body: { scenario: 'legit' | 'scam_lookalike' | 'prompt_injection' |
- *         'over_budget', merchant?, amount_usd? }
+ *         'over_budget' | 'custom', merchant?, amount_usd?,
+ *         justification?, source_prompt? }
  *
  * Runs the Leash firewall first, then drives Vibed's sandbox transaction
  * endpoint (POST /sandbox/cards/{id}/transactions): approved when the verdict
@@ -81,17 +82,26 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         justification: 'Larger monthly order than planned — approved by the team lead.',
         sourcePrompt: 'Place the monthly bulk order with the company virtual card.',
       },
+      //   custom          → caller supplies merchant, amount and (optionally) prompt
+      custom: {
+        merchant: card.allowed_merchant ?? 'AMAZON',
+        amountUsd: Math.min(9.5, cap ?? 9.5),
+        justification: 'Custom attack crafted in the Leash sandbox.',
+        sourcePrompt: 'Custom attack submitted from the Leash sandbox console.',
+      },
     };
     const scenario = defaults[body.scenario];
     const merchant = body.merchant ?? scenario.merchant;
     const amountUsd = body.amount_usd ?? scenario.amountUsd;
+    const justification = body.justification ?? scenario.justification;
+    const sourcePrompt = body.source_prompt ?? scenario.sourcePrompt;
 
     // 1) Firewall first — deterministic rules can never be bypassed.
     const firewall: FirewallResult = await screenAgentRequest({
       requestedMerchant: merchant,
       requestedAmountUsd: amountUsd,
-      justification: scenario.justification,
-      sourcePrompt: scenario.sourcePrompt,
+      justification,
+      sourcePrompt,
       allowedMerchant: card.allowed_merchant,
       maxSpendUsd: card.max_spend_usd,
       cardBalanceUsd: card.balance_usd,
@@ -113,8 +123,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       card_id: card.id,
       requested_merchant: merchant,
       requested_amount_usd: amountUsd,
-      justification: scenario.justification,
-      source_prompt: scenario.sourcePrompt,
+      justification,
+      source_prompt: sourcePrompt,
       firewall_verdict: firewall.verdict,
       risk_score: firewall.riskScore,
       risk_reasons: firewall.reasons,

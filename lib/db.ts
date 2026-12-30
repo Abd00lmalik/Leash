@@ -256,6 +256,64 @@ export async function listCardEvents(cardId: string, limit = 20): Promise<CardEv
   return (data ?? []) as CardEventRow[];
 }
 
+export interface EventCounts {
+  total: number;
+  vetoed: number;
+  allowed: number;
+  review: number;
+  otp: number;
+  transactions: number;
+}
+
+/**
+ * Every event on every virtual card this user owns (joined through
+ * virtual_cards.user_id, so ownership is enforced inside the query).
+ */
+export async function listEventsForUser(userId: string, limit = 60): Promise<CardEventRow[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from('card_events')
+    .select('*, virtual_cards!inner(user_id)')
+    .eq('virtual_cards.user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(Math.min(Math.max(limit, 1), 200));
+  if (error) throw new Error(`Failed to list events: ${error.message}`);
+  return ((data ?? []) as Array<Record<string, unknown>>).map((row) => {
+    const { virtual_cards: _owner, ...event } = row;
+    return event as unknown as CardEventRow;
+  });
+}
+
+export async function countEventsForUser(userId: string): Promise<EventCounts> {
+  const { data, error } = await getSupabaseAdmin()
+    .from('card_events')
+    .select('event_type, virtual_cards!inner(user_id)')
+    .eq('virtual_cards.user_id', userId)
+    .limit(5000);
+  if (error) throw new Error(`Failed to count events: ${error.message}`);
+  const counts: EventCounts = { total: 0, vetoed: 0, allowed: 0, review: 0, otp: 0, transactions: 0 };
+  for (const row of (data ?? []) as Array<{ event_type: string }>) {
+    counts.total += 1;
+    switch (row.event_type) {
+      case 'firewall.veto':
+        counts.vetoed += 1;
+        break;
+      case 'firewall.allow':
+        counts.allowed += 1;
+        break;
+      case 'firewall.review':
+        counts.review += 1;
+        break;
+      case 'card.otp':
+        counts.otp += 1;
+        break;
+      case 'card.transaction':
+        counts.transactions += 1;
+        break;
+    }
+  }
+  return counts;
+}
+
 // ---------------------------------------------------------------------------
 // Agent requests (firewall audit)
 // ---------------------------------------------------------------------------
