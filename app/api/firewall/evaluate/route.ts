@@ -1,0 +1,87 @@
+import { authenticate } from '@/lib/auth';
+import { cardNotFound, errorResponse, parseBody } from '@/lib/api';
+import { ensureUser, getCardForUser, logAgentRequest, logCardEvent } from '@/lib/db';
+import { firewallEvaluateSchema, type FirewallEvaluateBody } from '@/lib/schemas';
+import { isSandboxKey } from '@/lib/vibed';
+import { screenAgentRequest } from '@/lib/firewall';
+
+/**
+ * POST /api/firewall/evaluate — screen an AI agent purchase request.
+ *
+ * Body: { requested_merchant, requested_amount_usd, justification,
+ *         source_prompt?, card_id? }
+ * When card_id is supplied (must be owned by the caller), the card's
+ * allowed_merchant / max_spend_usd / balance feed the deterministic rules.
+ * The verdict, risk score and reasons are logged to agent_requests (and
+ * card_events when a card is involved) and returned.
+ */
+export async function POST(req: Request) {
+  try {
+    const auth = await authenticate(req);
+    const user = await ensureUser(auth);
+
+    const parsed = await parseBody(req, firewallEvaluateSchema);
+    if (!parsed.ok) return parsed.response;
+    const body: FirewallEvaluateBody = parsed.data;
+
+    let cardId: string | null = null;
+    let allowedMerchant: string | null = null;
+    let maxSpendUsd: number | null = null;
+    let balanceUsd: string | null = null;
+
+    if (body.card_id) {
+      const card = await getCardForUser(body.card_id, user.id);
+      if (!card) return cardNotFound(body.card_id);
+      cardId = card.id;
+      allowedMerchant = card.allowed_merchant;
+      maxSpendUsd = card.max_spend_usd;
+      balanceUsd = card.balance_usd;
+    }
+
+    const result = await screenAgentRequest({
+      requestedMerchant: body.requested_merchant,
+      requestedAmountUsd: body.requested_amount_usd,
+      justification: body.justification,
+      sourcePrompt: body.source_prompt ?? null,
+      allowedMerchant,
+      maxSpendUsd,
+      cardBalanceUsd: balanceUsd,
+    });
+
+    const request = await logAgentRequest({
+      user_id: user.id,
+      card_id: cardId,
+      requested_merchant: body.requested_merchant,
+      requested_amount_usd: body.requested_amount_usd,
+      justification: body.justification,
+      source_prompt: body.source_prompt ?? null,
+      firewall_verdict: result.verdict,
+      risk_score: result.riskScore,
+      risk_reasons: result.reasons,
+    });
+
+    if (cardId) {
+      await logCardEvent({
+        card_id: cardId,
+        event_type: `firewall.${result.verdict}`,
+        status: result.verdict,
+        merchant: body.requested_merchant,
+        amount_usd: body.requested_amount_usd,
+        raw_payload: { request_id: request.id, verdict: result.verdict, risk_score: result.riskScore, reasons: result.reasons },
+        is_test: isSandboxKey(),
+      });
+    }
+
+    return Response.json({
+      request_id: request.id,
+      card_id: cardId,
+      verdict: result.verdict,
+      risk_score: result.riskScore,
+      reasons: result.reasons,
+      checks: result.checks,
+      llm_enriched: result.llmEnriched,
+    });
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
