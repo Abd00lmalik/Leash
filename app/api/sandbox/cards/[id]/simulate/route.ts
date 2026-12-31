@@ -53,20 +53,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     //   over_budget     → amount above the card's spend cap
     // ------------------------------------------------------------------
     const cap = card.max_spend_usd ?? null;
-    // The legit demo must stay affordable: a flat $9.50 vetoes with
-    // "exceeds the card's balance" the moment an earlier approved run drained
-    // the card. Scale to 90% of the live balance so the flagship ALLOW flow
-    // keeps working; below $2 the card simply can't pay and the veto reason
-    // tells the user to top up.
+    // The legit demo must stay affordable for MANY runs, not one: a $9.50
+    // charge drains a $10 top-up after a single approved run and the next
+    // click vetoes on balance. A small $1.50 renewal keeps the flagship ALLOW
+    // flow working over a dozen consecutive runs; it still scales down to 90%
+    // of the live balance when the card is running low. Below $1.50 the card
+    // honestly cannot pay and the veto reason tells the user to top up.
     const balanceUsd = Number(card.balance_usd) || 0;
     const affordableUsd = balanceUsd >= 2 ? Math.floor(balanceUsd * 0.9 * 100) / 100 : null;
+    const legitUsd = Math.min(1.5, cap ?? 1.5, affordableUsd ?? 1.5);
     const defaults: Record<
       SandboxSimulateBody['scenario'],
       { merchant: string; amountUsd: number; justification: string; sourcePrompt: string }
     > = {
       legit: {
         merchant: card.allowed_merchant ?? 'AMAZON',
-        amountUsd: Math.min(9.5, cap ?? 9.5, affordableUsd ?? 9.5),
+        amountUsd: legitUsd,
         justification: 'Renewing the team tool subscription at our usual vendor.',
         sourcePrompt: 'Please renew our existing tool subscription with the company virtual card.',
       },
