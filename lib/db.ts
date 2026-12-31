@@ -122,16 +122,44 @@ export async function findUserByPrivyId(privyUserId: string): Promise<UserRow | 
 // Virtual cards
 // ---------------------------------------------------------------------------
 
+/**
+ * Compatibility shim while migration 002 (is_test columns on virtual_cards /
+ * agent_requests) has not been applied to this database: Supabase then errors
+ * on the mode filter / stamp. Retry once WITHOUT the mode column: before the
+ * migration every row is sandbox money (is_test defaults true), so the
+ * fallback result is exactly correct. A single server-side warning is logged
+ * so the operator knows to run supabase/migrations/002_mode_separation.sql;
+ * once the column exists, strict sandbox/live separation applies everywhere.
+ */
+const MODE_COLUMN_MISSING = /is_test[^.]*?(does not exist|schema cache)/i;
+let modeColumnWarned = false;
+async function withModeColumn<T>(run: (withMode: boolean) => Promise<T>): Promise<T> {
+  try {
+    return await run(true);
+  } catch (err) {
+    const message = (err as Error).message ?? '';
+    if (MODE_COLUMN_MISSING.test(message)) {
+      if (!modeColumnWarned) {
+        modeColumnWarned = true;
+        console.warn(
+          '[mode] is_test column missing on virtual_cards/agent_requests; run supabase/migrations/002_mode_separation.sql for strict sandbox/live separation.',
+        );
+      }
+      return run(false);
+    }
+    throw err;
+  }
+}
+
 export async function listCardsForUser(userId: string, isTest?: boolean): Promise<VirtualCardRow[]> {
-  const { data, error } = await getSupabaseAdmin()
-    .from('virtual_cards')
-    .select('*')
-    .eq('user_id', userId)
+  return withModeColumn(async (withMode) => {
+    let query = getSupabaseAdmin().from('virtual_cards').select('*').eq('user_id', userId);
     // Sandbox/Live mode switch: only the active mode's cards, never mixed.
-    .eq('is_test', isTest ?? true)
-    .order('created_at', { ascending: false });
-  if (error) throw new Error(`Failed to list cards: ${error.message}`);
-  return (data ?? []) as VirtualCardRow[];
+    if (withMode) query = query.eq('is_test', isTest ?? true);
+    const { data, error } = await query.order('created_at', { ascending: false });
+    if (error) throw new Error(`Failed to list cards: ${error.message}`);
+    return (data ?? []) as VirtualCardRow[];
+  });
 }
 
 /** Ownership enforcement: the card must exist AND belong to this user. */
@@ -143,16 +171,18 @@ export async function getCardForUser(
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cardUuid)) {
     return null; // not a uuid → never exists
   }
-  const { data } = await getSupabaseAdmin()
-    .from('virtual_cards')
-    .select('*')
-    .eq('id', cardUuid)
-    .eq('user_id', userId) // strict ownership
+  return withModeColumn(async (withMode) => {
+    let query = getSupabaseAdmin()
+      .from('virtual_cards')
+      .select('*')
+      .eq('id', cardUuid)
+      .eq('user_id', userId); // strict ownership
     // Mode guard: when supplied, the card must belong to the caller's mode.
     // A live request can never see or manage a sandbox card (and vice versa).
-    .eq('is_test', isTest ?? true)
-    .maybeSingle();
-  return (data as VirtualCardRow | null) ?? null;
+    if (withMode) query = query.eq('is_test', isTest ?? true);
+    const { data } = await query.maybeSingle();
+    return (data as VirtualCardRow | null) ?? null;
+  });
 }
 
 export async function findCardByVibedId(vibedCardId: string): Promise<VirtualCardRow | null> {
@@ -199,13 +229,15 @@ export async function insertCard(input: InsertCardInput): Promise<VirtualCardRow
  * full policy instead of clobbering it.
  */
 export async function upsertCard(input: InsertCardInput): Promise<VirtualCardRow> {
-  const { data, error } = await getSupabaseAdmin()
-    .from('virtual_cards')
-    .upsert(input, { onConflict: 'vibed_card_id', defaultToNull: false })
-    .select('*')
-    .single();
-  if (error) throw new Error(`Failed to store virtual card: ${error.message}`);
-  return data as VirtualCardRow;
+  return withModeColumn(async (withMode) => {
+    const { data, error } = await getSupabaseAdmin()
+      .from('virtual_cards')
+      .upsert(withMode ? input : { ...input, is_test: undefined }, { onConflict: 'vibed_card_id', defaultToNull: false })
+      .select('*')
+      .single();
+    if (error) throw new Error(`Failed to store virtual card: ${error.message}`);
+    return data as VirtualCardRow;
+  });
 }
 
 /**
@@ -214,13 +246,15 @@ export async function upsertCard(input: InsertCardInput): Promise<VirtualCardRow
  * exists so the caller can re-select it.
  */
 export async function insertCardIfAbsent(input: InsertCardInput): Promise<VirtualCardRow | null> {
-  const { data, error } = await getSupabaseAdmin()
-    .from('virtual_cards')
-    .upsert(input, { onConflict: 'vibed_card_id', ignoreDuplicates: true, defaultToNull: false })
-    .select('*')
-    .maybeSingle();
-  if (error) throw new Error(`Failed to store virtual card: ${error.message}`);
-  return (data as VirtualCardRow | null) ?? null;
+  return withModeColumn(async (withMode) => {
+    const { data, error } = await getSupabaseAdmin()
+      .from('virtual_cards')
+      .upsert(withMode ? input : { ...input, is_test: undefined }, { onConflict: 'vibed_card_id', ignoreDuplicates: true, defaultToNull: false })
+      .select('*')
+      .maybeSingle();
+    if (error) throw new Error(`Failed to store virtual card: ${error.message}`);
+    return (data as VirtualCardRow | null) ?? null;
+  });
 }
 
 /** Patch specific columns on a stored card row (returns the updated row). */
@@ -388,13 +422,15 @@ export interface AgentRequestInput {
 }
 
 export async function logAgentRequest(input: AgentRequestInput): Promise<AgentRequestRow> {
-  const { data, error } = await getSupabaseAdmin()
-    .from('agent_requests')
-    .insert({ ...input })
-    .select('*')
-    .single();
-  if (error) throw new Error(`Failed to log agent request: ${error.message}`);
-  return data as AgentRequestRow;
+  return withModeColumn(async (withMode) => {
+    const { data, error } = await getSupabaseAdmin()
+      .from('agent_requests')
+      .insert(withMode ? { ...input } : { ...input, is_test: undefined })
+      .select('*')
+      .single();
+    if (error) throw new Error(`Failed to log agent request: ${error.message}`);
+    return data as AgentRequestRow;
+  });
 }
 
 // ---------------------------------------------------------------------------
