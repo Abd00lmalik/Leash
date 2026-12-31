@@ -1,5 +1,5 @@
 -- ============================================================================
--- Leash — AI Agent Spending Firewall (Vibed white-label Cards API)
+-- Leash: AI Agent Spending Firewall (Vibed white-label Cards API)
 -- Initial schema. Run with the Supabase SQL editor, `supabase db push`, or:
 --   psql "$SUPABASE_DB_URL" -f supabase/migrations/001_initial_schema.sql
 -- The app talks to Supabase ONLY with the service-role key (server side), so
@@ -70,7 +70,7 @@ create index if not exists agent_requests_card_id_idx on public.agent_requests (
 create index if not exists agent_requests_verdict_idx on public.agent_requests (firewall_verdict);
 
 -- ----------------------------------------------------------------------------
--- card_events: append-only audit trail — Vibed webhooks, firewall verdicts,
+-- card_events: append-only audit trail: Vibed webhooks, firewall verdicts,
 -- sandbox simulations and lifecycle actions. `raw_payload` keeps the exact
 -- event JSON. Sensitive values (PAN / CVV / wallet_link) are never stored.
 -- ----------------------------------------------------------------------------

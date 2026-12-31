@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { pushToast, type ToastVariant } from '@/components/ui/Toast';
 import { useAuth } from '@/hooks/useAuth';
+import { useMode } from '@/components/ModeProvider';
 import type { ApiErrorBody } from '@/lib/types';
 
 /**
@@ -34,11 +35,14 @@ export interface RequestOptions {
   body?: unknown;
   token?: string | null;
   signal?: AbortSignal;
+  /** Sandbox/Live context for the request (attached as X-Leash-Mode). */
+  mode?: 'sandbox' | 'live';
 }
 
 export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+  if (opts.mode) headers['X-Leash-Mode'] = opts.mode;
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 
   let res: Response;
@@ -162,6 +166,7 @@ function scheduleReloginOnce(login: () => void) {
 
 export function useApi() {
   const { getAccessToken, status, login, provider } = useAuth();
+  const { mode } = useMode();
   const loginRef = useRef(login);
   loginRef.current = login;
 
@@ -175,7 +180,7 @@ export function useApi() {
         throw new ApiError(401, 'NO_TOKEN', 'Sign in again to continue.');
       }
       try {
-        return await apiRequest<T>(path, { ...opts, token });
+        return await apiRequest<T>(path, { ...opts, token, mode });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
           // Privy session expired: one toast + one re-login for the whole burst.
@@ -185,7 +190,7 @@ export function useApi() {
         throw err;
       }
     },
-    [getAccessToken, status, provider],
+    [getAccessToken, status, provider, mode],
   );
 
   return { request };

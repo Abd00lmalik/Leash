@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 
 import { AmbientBackground } from "@/components/AmbientBackground";
+import { ModeProvider } from "@/components/ModeProvider";
 import { PrivyProvider } from "@/components/PrivyProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
@@ -51,10 +52,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       style={{ colorScheme: "dark" }}
     >
       <body className="min-h-full font-body">
-        <PrivyProvider>
-          <AmbientBackground />
-          <ToastProvider>{children}</ToastProvider>
-        </PrivyProvider>
+        <ModeProvider>
+          <PrivyProvider>
+            <AmbientBackground />
+            <ToastProvider>{children}</ToastProvider>
+          </PrivyProvider>
+        </ModeProvider>
       </body>
     </html>
   );

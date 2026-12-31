@@ -1,7 +1,7 @@
 import { authenticate } from '@/lib/auth';
 import { cardNotFound, errorResponse } from '@/lib/api';
 import { ensureUser, getCardForUser, listCardEvents, syncCardFromVibed } from '@/lib/db';
-import { getCard, type VibedCard } from '@/lib/vibed';
+import { getCard, resolveMode, type VibedCard } from '@/lib/vibed';
 
 /**
  * GET /api/cards/[id]?reveal=true
@@ -18,14 +18,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const auth = await authenticate(req);
     const user = await ensureUser(auth);
 
-    // Strict ownership: virtual_cards.user_id === users.id.
-    const card = await getCardForUser(id, user.id);
+    const mode = resolveMode(req);
+
+    // Strict ownership: virtual_cards.user_id === users.id. The mode filter
+    // inside means a live request can never touch a sandbox card (and vice versa).
+    const card = await getCardForUser(id, user.id, mode === 'sandbox');
     if (!card) return cardNotFound(id);
 
     const url = new URL(req.url);
     const reveal = url.searchParams.get('reveal') === 'true';
 
-    const { data: vibedCard } = await getCard(card.vibed_card_id, { reveal });
+    const { data: vibedCard } = await getCard(card.vibed_card_id, { reveal, mode });
     const synced = await syncCardFromVibed(card, vibedCard);
     const events = await listCardEvents(card.id);
 

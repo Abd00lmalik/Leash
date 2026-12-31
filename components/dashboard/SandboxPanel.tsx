@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, FlaskConical, Gauge, Loader2, MessageSquar
 import { useEffect, useState } from 'react';
 
 import { SandboxPill } from '@/components/ui/Pill';
+import { useMode } from '@/components/ModeProvider';
 import { GradientButton } from '@/components/ui/Button';
 import { pushToast } from '@/components/ui/Toast';
 import { GlassPanel } from '@/components/ui/Glass';
@@ -42,6 +43,7 @@ export interface SandboxPanelProps {
 /** "Try to Trick the Agent": one-click attacks + a custom attack form, wired to POST /api/sandbox/cards/[id]/simulate. */
 export function SandboxPanel({ cards, activeCardId, onSelectCard, onSimulated }: SandboxPanelProps) {
   const { request } = useApi();
+  const { mode } = useMode();
   const [running, setRunning] = useState<SandboxScenario | null>(null);
   const [result, setResult] = useState<SandboxScenarioResult | null>(null);
   const [custom, setCustom] = useState({ merchant: 'openai.com', amount: '12', prompt: '' });
@@ -79,10 +81,18 @@ export function SandboxPanel({ cards, activeCardId, onSelectCard, onSimulated }:
           <h2 className="font-display text-2xl font-semibold tracking-[-0.025em] text-fog-100">Try to trick the agent</h2>
           <p className="mt-1 max-w-xl text-sm text-fog-300">Pick a virtual card, fire an attack at its agent and watch the deterministic firewall decide before Vibed approves or declines.</p>
         </div>
-        {card && /^pp_test_/.test(card.vibed_card_id) ? <SandboxPill /> : null}
+        {card && card.is_test !== false ? <SandboxPill /> : null}
       </div>
 
-      {!card ? (
+      {mode !== 'sandbox' ? (
+        <div className="mt-6 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-6 text-center">
+          <p className="font-display text-base font-semibold text-amber-100">Sandbox simulations are hidden in Live Mode</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-fog-300">
+            Attacks and fake charges only run against sandbox virtual cards. Switch the mode toggle back to Sandbox to
+            try to trick the agent.
+          </p>
+        </div>
+      ) : !card ? (
         <div className="mt-6 rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-fog-300">
           Issue a virtual card first; the sandbox needs one to attack.
         </div>

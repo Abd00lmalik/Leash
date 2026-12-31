@@ -38,6 +38,21 @@ export function SandboxPill({ className }: { className?: string }) {
   );
 }
 
+/** LIVE badge for cards issued with a live key: unmistakably real money. */
+export function LivePill({ className }: { className?: string }) {
+  return (
+    <span
+      className={cx(
+        'inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-gradient-to-r from-amber-500/20 to-rose-600/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.25)]',
+        className,
+      )}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-br from-amber-400 to-rose-500 shadow-[0_0_8px_rgba(245,158,11,0.8)]" />
+      Live · Real USDC
+    </span>
+  );
+}
+
 /** Card lifecycle pill: amber pulsing while switching on, rose when frozen, mint when active. */
 export function CardStatusPill({ card, className }: { card: { status: string; activation_pending: boolean }; className?: string }) {
   if (card.activation_pending) {

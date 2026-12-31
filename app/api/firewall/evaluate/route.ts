@@ -2,7 +2,7 @@ import { authenticate } from '@/lib/auth';
 import { cardNotFound, errorResponse, parseBody } from '@/lib/api';
 import { ensureUser, getCardForUser, logAgentRequest, logCardEvent } from '@/lib/db';
 import { firewallEvaluateSchema, type FirewallEvaluateBody } from '@/lib/schemas';
-import { isSandboxKey } from '@/lib/vibed';
+import { resolveMode } from '@/lib/vibed';
 import { screenAgentRequest } from '@/lib/firewall';
 
 /**
@@ -23,6 +23,7 @@ export async function POST(req: Request) {
     const parsed = await parseBody(req, firewallEvaluateSchema);
     if (!parsed.ok) return parsed.response;
     const body: FirewallEvaluateBody = parsed.data;
+    const isTest = resolveMode(req) === 'sandbox';
 
     let cardId: string | null = null;
     let allowedMerchant: string | null = null;
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     let balanceUsd: number | null = null;
 
     if (body.card_id) {
-      const card = await getCardForUser(body.card_id, user.id);
+      const card = await getCardForUser(body.card_id, user.id, isTest);
       if (!card) return cardNotFound(body.card_id);
       cardId = card.id;
       allowedMerchant = card.allowed_merchant;
@@ -58,6 +59,7 @@ export async function POST(req: Request) {
       firewall_verdict: result.verdict,
       risk_score: result.riskScore,
       risk_reasons: result.reasons,
+      is_test: isTest,
     });
 
     if (cardId) {
@@ -68,7 +70,7 @@ export async function POST(req: Request) {
         merchant: body.requested_merchant,
         amount_usd: body.requested_amount_usd,
         raw_payload: { request_id: request.id, verdict: result.verdict, risk_score: result.riskScore, reasons: result.reasons },
-        is_test: isSandboxKey(),
+        is_test: isTest,
       });
     }
 

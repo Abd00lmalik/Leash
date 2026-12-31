@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { LeashLogo, LeashMark } from '@/components/LeashLogo';
+import { ModeToggle } from '@/components/ui/ModeToggle';
 import { GradientButton } from '@/components/ui/Button';
 import type { AuthUserInfo } from '@/hooks/useAuth';
 import { truncateAddress } from '@/hooks/useAuth';
@@ -119,6 +120,7 @@ export function DesktopNav({ user, onLogout, onCreateCard }: NavProps) {
             ))}
           </div>
           <div className="flex items-center gap-3">
+            <ModeToggle />
             <UserChip user={user} onLogout={onLogout} />
             <GradientButton size="sm" icon={<Plus className="h-4 w-4" />} onClick={onCreateCard}>
               Get your card
@@ -137,7 +139,10 @@ export function MobileHeader({ user, onLogout }: Pick<NavProps, 'user' | 'onLogo
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-obsidian-950 via-obsidian-950/70 to-transparent" />
       <div className="glass-panel mx-3 mt-3 flex items-center justify-between rounded-2xl px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <LeashLogo size={24} withSandbox />
-        <UserChip user={user} onLogout={onLogout} />
+        <div className="flex items-center gap-2">
+          <ModeToggle />
+          <UserChip user={user} onLogout={onLogout} />
+        </div>
       </div>
     </header>
   );

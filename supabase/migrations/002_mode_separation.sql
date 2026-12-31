@@ -1,5 +1,5 @@
 -- ============================================================================
--- Leash — sandbox/live mode separation groundwork.
+-- Leash: sandbox/live mode separation groundwork.
 --
 -- Purpose: prepare the schema so a future Sandbox/Live toggle can filter
 -- cards, events and requests by mode and test data never mixes with live

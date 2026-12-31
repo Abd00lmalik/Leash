@@ -4,14 +4,16 @@ import { authenticate } from '@/lib/auth';
 import { apiError, errorResponse, parseBody } from '@/lib/api';
 import { ensureUser, upsertCard, listCardsForUser, logCardEvent, recordIdempotencyKey } from '@/lib/db';
 import { createCardSchema, type CreateCardBody } from '@/lib/schemas';
-import { createCard, isSandboxKey } from '@/lib/vibed';
+import { createCard, resolveMode } from '@/lib/vibed';
 
-/** GET /api/cards: every virtual card owned by the authenticated user. */
+/** GET /api/cards: every virtual card owned by the authenticated user in the active mode. */
 export async function GET(req: Request) {
   try {
     const auth = await authenticate(req);
     const user = await ensureUser(auth);
-    const cards = await listCardsForUser(user.id);
+    const mode = resolveMode(req);
+    // Sandbox/Live switch: only the active mode's cards, never mixed.
+    const cards = await listCardsForUser(user.id, mode === 'sandbox');
     return Response.json({ cards });
   } catch (err) {
     return errorResponse(err);
@@ -41,6 +43,9 @@ export async function POST(req: Request) {
       );
     }
 
+    const mode = resolveMode(req);
+    const isTest = mode === 'sandbox';
+
     const idempotencyKey = randomUUID();
     const { status, data } = await createCard(
       {
@@ -51,6 +56,7 @@ export async function POST(req: Request) {
         type: body.type,
       },
       idempotencyKey,
+      mode,
     );
     await recordIdempotencyKey(idempotencyKey, 'vibed:cards.create');
 
@@ -73,6 +79,7 @@ export async function POST(req: Request) {
         allowed_merchant: body.allowed_merchant ?? null,
         max_spend_usd: body.max_spend_usd ?? null,
         purpose: body.purpose ?? null,
+        is_test: isTest,
       });
       await logCardEvent({
         card_id: card.id,
@@ -80,7 +87,7 @@ export async function POST(req: Request) {
         event_type: 'card.issued',
         status: card.status,
         raw_payload: data,
-        is_test: isSandboxKey(),
+        is_test: isTest,
       });
       return Response.json({ card, charged_usd: data.charged_usd ?? null, api_balance_usd: data.balance_usd ?? null }, { status });
     }

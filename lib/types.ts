@@ -19,8 +19,15 @@ export interface VirtualCard {
   allowed_merchant: string | null;
   max_spend_usd: number | null;
   purpose: string | null;
+  /** Mode stamp from the DB: true = sandbox money, false = live USDC. */
+  is_test: boolean;
   created_at: string;
   updated_at: string;
+}
+
+/** GET /api/config/mode: whether the server has a live API key configured. */
+export interface ModeConfigResponse {
+  liveAvailable: boolean;
 }
 
 export type FirewallVerdict = 'allow' | 'veto' | 'review';

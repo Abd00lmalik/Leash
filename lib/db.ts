@@ -34,6 +34,8 @@ export interface VirtualCardRow {
   allowed_merchant: string | null;
   max_spend_usd: number | null;
   purpose: string | null;
+  /** True = sandbox money (vbd_test_ key); false = live USDC (vbd_live_ key). */
+  is_test: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -120,18 +122,24 @@ export async function findUserByPrivyId(privyUserId: string): Promise<UserRow | 
 // Virtual cards
 // ---------------------------------------------------------------------------
 
-export async function listCardsForUser(userId: string): Promise<VirtualCardRow[]> {
+export async function listCardsForUser(userId: string, isTest?: boolean): Promise<VirtualCardRow[]> {
   const { data, error } = await getSupabaseAdmin()
     .from('virtual_cards')
     .select('*')
     .eq('user_id', userId)
+    // Sandbox/Live mode switch: only the active mode's cards, never mixed.
+    .eq('is_test', isTest ?? true)
     .order('created_at', { ascending: false });
   if (error) throw new Error(`Failed to list cards: ${error.message}`);
   return (data ?? []) as VirtualCardRow[];
 }
 
 /** Ownership enforcement: the card must exist AND belong to this user. */
-export async function getCardForUser(cardUuid: string, userId: string): Promise<VirtualCardRow | null> {
+export async function getCardForUser(
+  cardUuid: string,
+  userId: string,
+  isTest?: boolean,
+): Promise<VirtualCardRow | null> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cardUuid)) {
     return null; // not a uuid → never exists
   }
@@ -140,6 +148,9 @@ export async function getCardForUser(cardUuid: string, userId: string): Promise<
     .select('*')
     .eq('id', cardUuid)
     .eq('user_id', userId) // strict ownership
+    // Mode guard: when supplied, the card must belong to the caller's mode.
+    // A live request can never see or manage a sandbox card (and vice versa).
+    .eq('is_test', isTest ?? true)
     .maybeSingle();
   return (data as VirtualCardRow | null) ?? null;
 }
@@ -164,6 +175,8 @@ export interface InsertCardInput {
   allowed_merchant?: string | null;
   max_spend_usd?: number | null;
   purpose?: string | null;
+  /** Mode stamp: true for sandbox cards, false for live cards. */
+  is_test?: boolean;
 }
 
 export async function insertCard(input: InsertCardInput): Promise<VirtualCardRow> {
@@ -303,11 +316,17 @@ export interface EventCounts {
  * Every event on every virtual card this user owns (joined through
  * virtual_cards.user_id, so ownership is enforced inside the query).
  */
-export async function listEventsForUser(userId: string, limit = 60): Promise<CardEventRow[]> {
+export async function listEventsForUser(
+  userId: string,
+  limit = 60,
+  isTest?: boolean,
+): Promise<CardEventRow[]> {
   const { data, error } = await getSupabaseAdmin()
     .from('card_events')
     .select('*, virtual_cards!inner(user_id)')
     .eq('virtual_cards.user_id', userId)
+    // Mode switch: events of the active mode only, never mixed.
+    .eq('is_test', isTest ?? true)
     .order('created_at', { ascending: false })
     .limit(Math.min(Math.max(limit, 1), 200));
   if (error) throw new Error(`Failed to list events: ${error.message}`);
@@ -317,11 +336,13 @@ export async function listEventsForUser(userId: string, limit = 60): Promise<Car
   });
 }
 
-export async function countEventsForUser(userId: string): Promise<EventCounts> {
+export async function countEventsForUser(userId: string, isTest?: boolean): Promise<EventCounts> {
   const { data, error } = await getSupabaseAdmin()
     .from('card_events')
     .select('event_type, virtual_cards!inner(user_id)')
     .eq('virtual_cards.user_id', userId)
+    // Mode switch: KPI stats of the active mode only, never mixed.
+    .eq('is_test', isTest ?? true)
     .limit(5000);
   if (error) throw new Error(`Failed to count events: ${error.message}`);
   const counts: EventCounts = { total: 0, vetoed: 0, allowed: 0, review: 0, otp: 0, transactions: 0 };
@@ -362,6 +383,8 @@ export interface AgentRequestInput {
   firewall_verdict: 'allow' | 'veto' | 'review';
   risk_score: number;
   risk_reasons: string[];
+  /** Mode stamp: true for sandbox requests, false for live. */
+  is_test?: boolean;
 }
 
 export async function logAgentRequest(input: AgentRequestInput): Promise<AgentRequestRow> {

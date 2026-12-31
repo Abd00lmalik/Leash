@@ -81,16 +81,21 @@ export async function POST(req: Request) {
     return apiError(400, 'INVALID_EVENT', 'Webhook payload has no event type.');
   }
 
-  // 3) Test-mode flag: explicit header wins; a test API key means every
-  //    event is a sandbox event regardless of the payload's livemode field.
+  // 3) Test-mode flag for dual-key deployments, in priority order:
+  //    a. explicit x-vibed-test header from Vibed,
+  //    b. the payload's own livemode field,
+  //    c. the card id prefix (pp_test_ / card_test_ are sandbox ids),
+  //    d. deployment default: a sandbox-only deployment (test key, no live
+  //       key) treats every event as test; a dual-key deployment defaults to
+  //       live for unknown card ids.
   const testHeader = req.headers.get('x-vibed-test');
+  const cardIdForMode = typeof event.data?.card_id === 'string' ? event.data.card_id : '';
+  const looksLikeTestCard = /^(pp_test_|card_test_)/.test(cardIdForMode);
   const isTest = testHeader !== null
     ? testHeader === 'true'
-    : isSandboxKey()
-      ? true
-      : event.livemode === undefined
-        ? false
-        : event.livemode === false;
+    : event.livemode !== undefined
+      ? event.livemode === false
+      : looksLikeTestCard || isSandboxKey();
 
   const eventId = str(event.id) ?? `${event.type}:${str(event.created_at) ?? 'unknown'}`;
   const idempotencyKey = `vibed-event:${eventId}`;
@@ -122,6 +127,7 @@ export async function POST(req: Request) {
           status: str(data.status) ?? 'pending',
           activation_pending: true,
           balance_usd: 0,
+          is_test: isTest,
         });
         if (!card) card = await findCardByVibedId(vibedCardId);
       }

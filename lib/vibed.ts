@@ -5,16 +5,80 @@ import 'server-only';
  * Typed server-side client for the Vibed white-label Cards API.
  *
  * Reference: https://vibed.cards/llms.txt, OpenAPI: https://vibed.cards/openapi.json
- * All requests carry `Authorization: Bearer <VIBED_API_KEY>`; every POST sends an
- * `Idempotency-Key` header (auto-generated unless the caller provides one).
- * The API key and everything returned from these calls stay on the server.
+ * All requests carry `Authorization: Bearer <api key for the request's mode>`;
+ * every POST sends an `Idempotency-Key` header (auto-generated unless the
+ * caller provides one). API keys and everything returned from these calls
+ * stay on the server.
+ *
+ * Sandbox / Live modes (like a wallet's testnet / mainnet):
+ *  - 'sandbox' uses VIBED_SANDBOX_API_KEY (falls back to VIBED_API_KEY so
+ *    existing single-key deployments keep working). A vbd_test_ key: fake
+ *    cards, fake $1,000 balance.
+ *  - 'live' uses VIBED_LIVE_API_KEY (vbd_live_). Optional: when unset, live
+ *    requests fail fast with 503 LIVE_NOT_CONFIGURED instead of crashing.
+ *  - The mode travels per request (resolveMode below): no silent fallback
+ *    between keys. Every caller that stamps rows stamps
+ *  is_test: mode === 'sandbox'.
  */
 
-export const VIBED_BASE_URL = (process.env.VIBED_BASE_URL ?? 'https://vibed.cards/api/v1').replace(/\/+$/, '');
+// ---------------------------------------------------------------------------
+// Mode context (per request, never global mutable state)
+// ---------------------------------------------------------------------------
 
-export function isSandboxKey(): boolean {
-  return (process.env.VIBED_API_KEY ?? '').startsWith('vbd_test_');
+export type VibedMode = 'sandbox' | 'live';
+
+function envKey(name: string): string {
+  return (process.env[name] ?? '').trim();
 }
+
+/** True when a live API key (vbd_live_) is configured on the server. */
+export function liveKeyConfigured(): boolean {
+  return envKey('VIBED_LIVE_API_KEY').length > 0;
+}
+
+/**
+ * True when the deployment is sandbox-only (a sandbox/test key is configured
+ * and NO live key is). Used only as a last-resort is_test fallback in the
+ * webhook, where the request itself carries no mode.
+ */
+export function isSandboxKey(): boolean {
+  const sandbox = envKey('VIBED_SANDBOX_API_KEY') || envKey('VIBED_API_KEY');
+  return sandbox.length > 0 && !liveKeyConfigured();
+}
+
+/**
+ * Reads the mode for ONE request: the `X-Leash-Mode` header wins, then the
+ * `?mode=sandbox|live` query param, then the safe default 'sandbox'. Any
+ * unrecognized value is treated as sandbox (never guessed as live).
+ */
+export function resolveMode(req: Request): VibedMode {
+  let raw: string | null = req.headers.get('x-leash-mode');
+  if (raw === null) {
+    try {
+      raw = new URL(req.url).searchParams.get('mode');
+    } catch {
+      raw = null;
+    }
+  }
+  return raw === 'live' ? 'live' : 'sandbox';
+}
+
+function keyFor(mode: VibedMode): string {
+  if (mode === 'live') {
+    const liveKey = envKey('VIBED_LIVE_API_KEY');
+    if (!liveKey) {
+      throw new VibedError(503, 'LIVE_NOT_CONFIGURED', 'Live mode API key is not configured yet.');
+    }
+    return liveKey;
+  }
+  const sandboxKey = envKey('VIBED_SANDBOX_API_KEY') || envKey('VIBED_API_KEY');
+  if (!sandboxKey) {
+    throw new VibedError(500, 'VIBED_NOT_CONFIGURED', 'VIBED_SANDBOX_API_KEY (or VIBED_API_KEY) is not set in the server environment.');
+  }
+  return sandboxKey;
+}
+
+export const VIBED_BASE_URL = (process.env.VIBED_BASE_URL ?? 'https://vibed.cards/api/v1').replace(/\/+$/, '');
 
 // ---------------------------------------------------------------------------
 // Types (field names follow the OpenAPI spec exactly; optional fields are the
@@ -142,6 +206,8 @@ interface RequestOptions {
   query?: Record<string, string | undefined>;
   body?: unknown;
   idempotencyKey?: string;
+  /** Which key to use for this request. Defaults to sandbox. */
+  mode?: VibedMode;
 }
 
 interface VibedErrorBody {
@@ -149,10 +215,7 @@ interface VibedErrorBody {
 }
 
 async function vibedRequest<T>(opts: RequestOptions): Promise<{ status: number; data: T }> {
-  const apiKey = process.env.VIBED_API_KEY;
-  if (!apiKey) {
-    throw new VibedError(500, 'VIBED_NOT_CONFIGURED', 'VIBED_API_KEY is not set in the server environment.');
-  }
+  const apiKey = keyFor(opts.mode ?? 'sandbox');
 
   const url = new URL(`${VIBED_BASE_URL}${opts.path}`);
   for (const [key, value] of Object.entries(opts.query ?? {})) {
@@ -242,28 +305,31 @@ export interface CreateCardInput {
   };
 }
 
-export async function createCard(input: CreateCardInput, idempotencyKey?: string) {
+export async function createCard(input: CreateCardInput, idempotencyKey?: string, mode: VibedMode = 'sandbox') {
   return vibedRequest<VibedCreateCardResponse>({
     method: 'POST',
     path: '/cards',
     body: input,
     idempotencyKey,
+    mode,
   });
 }
 
-export async function getCard(vibedCardId: string, opts: { reveal?: boolean } = {}) {
+export async function getCard(vibedCardId: string, opts: { reveal?: boolean; mode?: VibedMode } = {}) {
   return vibedRequest<VibedCard>({
     method: 'GET',
     path: `/cards/${encodeURIComponent(vibedCardId)}`,
     query: { reveal: opts.reveal ? 'true' : undefined },
+    mode: opts.mode,
   });
 }
 
-export async function listCards(clientRef?: string) {
+export async function listCards(clientRef?: string, mode: VibedMode = 'sandbox') {
   return vibedRequest<{ data?: VibedCard[] }>({
     method: 'GET',
     path: '/cards',
     query: { client_ref: clientRef },
+    mode,
   });
 }
 
@@ -276,7 +342,13 @@ export interface TopupGuard {
   isFirstTopup?: boolean;
 }
 
-export async function topUpCard(vibedCardId: string, amountUsd: number, guard: TopupGuard = {}, idempotencyKey?: string) {
+export async function topUpCard(
+  vibedCardId: string,
+  amountUsd: number,
+  guard: TopupGuard = {},
+  idempotencyKey?: string,
+  mode: VibedMode = 'sandbox',
+) {
   // Client-side guards before we ever hit Vibed: online cards 5 USD, standard
   // cards 9 USD, and a standard card's first top-up at least first_topup_min_usd (10 USD).
   const min =
@@ -295,24 +367,27 @@ export async function topUpCard(vibedCardId: string, amountUsd: number, guard: T
     path: `/cards/${encodeURIComponent(vibedCardId)}/topup`,
     body: { amount: amountUsd },
     idempotencyKey,
+    mode,
   });
 }
 
-export async function freezeCard(vibedCardId: string, idempotencyKey?: string) {
+export async function freezeCard(vibedCardId: string, idempotencyKey?: string, mode: VibedMode = 'sandbox') {
   return vibedRequest<{ id?: string; status?: string; livemode?: boolean }>({
     method: 'POST',
     path: `/cards/${encodeURIComponent(vibedCardId)}/freeze`,
     body: {},
     idempotencyKey,
+    mode,
   });
 }
 
-export async function unfreezeCard(vibedCardId: string, idempotencyKey?: string) {
+export async function unfreezeCard(vibedCardId: string, idempotencyKey?: string, mode: VibedMode = 'sandbox') {
   return vibedRequest<{ id?: string; status?: string; livemode?: boolean }>({
     method: 'POST',
     path: `/cards/${encodeURIComponent(vibedCardId)}/unfreeze`,
     body: {},
     idempotencyKey,
+    mode,
   });
 }
 
@@ -320,36 +395,40 @@ export async function unfreezeCard(vibedCardId: string, idempotencyKey?: string)
 // Codes, wallet link, transactions, balance
 // ---------------------------------------------------------------------------
 
-export async function getCardCodes(vibedCardId: string) {
+export async function getCardCodes(vibedCardId: string, mode: VibedMode = 'sandbox') {
   return vibedRequest<VibedCodesResponse>({
     method: 'GET',
     path: `/cards/${encodeURIComponent(vibedCardId)}/codes`,
+    mode,
   });
 }
 
 /** The returned wallet_link is personal and short-lived: never store or log it. */
-export async function createWalletCode(vibedCardId: string, idempotencyKey?: string) {
+export async function createWalletCode(vibedCardId: string, idempotencyKey?: string, mode: VibedMode = 'sandbox') {
   return vibedRequest<VibedWalletCodeResponse>({
     method: 'POST',
     path: `/cards/${encodeURIComponent(vibedCardId)}/wallet-code`,
     body: {},
     idempotencyKey,
+    mode,
   });
 }
 
-export async function getCardTransactions(vibedCardId: string) {
+export async function getCardTransactions(vibedCardId: string, mode: VibedMode = 'sandbox') {
   return vibedRequest<VibedTransactionListResponse>({
     method: 'GET',
     path: `/cards/${encodeURIComponent(vibedCardId)}/transactions`,
+    mode,
   });
 }
 
-export async function getApiBalance() {
-  return vibedRequest<VibedBalanceResponse>({ method: 'GET', path: '/balance' });
+export async function getApiBalance(mode: VibedMode = 'sandbox') {
+  return vibedRequest<VibedBalanceResponse>({ method: 'GET', path: '/balance', mode });
 }
 
 // ---------------------------------------------------------------------------
-// Sandbox helpers (vbd_test_ keys only: fake cards, fake $1,000 balance)
+// Sandbox helpers (vbd_test_ keys only: fake cards, fake $1,000 balance).
+// These always use the sandbox key: they are, by definition, sandbox-only.
 // ---------------------------------------------------------------------------
 
 export async function sandboxActivateCard(vibedCardId: string, idempotencyKey?: string) {
@@ -358,6 +437,7 @@ export async function sandboxActivateCard(vibedCardId: string, idempotencyKey?: 
     path: `/sandbox/cards/${encodeURIComponent(vibedCardId)}/activate`,
     body: {},
     idempotencyKey,
+    mode: 'sandbox',
   });
 }
 
@@ -373,6 +453,7 @@ export async function sandboxSimulateTransaction(vibedCardId: string, payload: S
     path: `/sandbox/cards/${encodeURIComponent(vibedCardId)}/transactions`,
     body: payload,
     idempotencyKey,
+    mode: 'sandbox',
   });
 }
 
@@ -382,6 +463,7 @@ export async function sandboxPayPayment(paymentId: string, idempotencyKey?: stri
     path: `/sandbox/payments/${encodeURIComponent(paymentId)}/pay`,
     body: {},
     idempotencyKey,
+    mode: 'sandbox',
   });
 }
 
@@ -391,5 +473,6 @@ export async function sandboxReset(idempotencyKey?: string) {
     path: '/sandbox/reset',
     body: {},
     idempotencyKey,
+    mode: 'sandbox',
   });
 }

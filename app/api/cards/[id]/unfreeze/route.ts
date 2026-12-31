@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { authenticate } from '@/lib/auth';
 import { cardNotFound, errorResponse } from '@/lib/api';
 import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey, updateCardRow } from '@/lib/db';
-import { isSandboxKey, unfreezeCard } from '@/lib/vibed';
+import { resolveMode, unfreezeCard } from '@/lib/vibed';
 
 /** POST /api/cards/[id]/unfreeze: turns the virtual card back on. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -12,11 +12,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const auth = await authenticate(req);
     const user = await ensureUser(auth);
 
-    const card = await getCardForUser(id, user.id);
+    const mode = resolveMode(req);
+    const card = await getCardForUser(id, user.id, mode === 'sandbox');
     if (!card) return cardNotFound(id);
 
     const idempotencyKey = randomUUID();
-    const { data } = await unfreezeCard(card.vibed_card_id, idempotencyKey);
+    const { data } = await unfreezeCard(card.vibed_card_id, idempotencyKey, mode);
     await recordIdempotencyKey(idempotencyKey, 'vibed:cards.unfreeze');
 
     const status = data.status ?? 'active';
@@ -28,7 +29,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       event_type: 'card.unfrozen',
       status,
       raw_payload: data,
-      is_test: isSandboxKey(),
+      is_test: mode === 'sandbox',
     });
 
     return Response.json({ card: updated });

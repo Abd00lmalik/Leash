@@ -1,6 +1,7 @@
 import { authenticate } from '@/lib/auth';
 import { errorResponse } from '@/lib/api';
 import { countEventsForUser, ensureUser, listEventsForUser } from '@/lib/db';
+import { resolveMode } from '@/lib/vibed';
 
 /**
  * GET /api/events?limit=60: live webhook & audit feed for the authenticated
@@ -15,8 +16,13 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const requested = Number(url.searchParams.get('limit') ?? 60);
     const limit = Number.isFinite(requested) ? requested : 60;
+    const isTest = resolveMode(req) === 'sandbox';
 
-    const [events, counts] = await Promise.all([listEventsForUser(user.id, limit), countEventsForUser(user.id)]);
+    // Mode switch: feed + KPI counts of the active mode only, never mixed.
+    const [events, counts] = await Promise.all([
+      listEventsForUser(user.id, limit, isTest),
+      countEventsForUser(user.id, isTest),
+    ]);
     return Response.json({ events, counts });
   } catch (err) {
     return errorResponse(err);

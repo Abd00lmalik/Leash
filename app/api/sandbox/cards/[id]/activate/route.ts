@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { authenticate } from '@/lib/auth';
 import { cardNotFound, errorResponse } from '@/lib/api';
 import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey, updateCardRow } from '@/lib/db';
-import { isSandboxKey, sandboxActivateCard } from '@/lib/vibed';
+import { resolveMode, sandboxActivateCard } from '@/lib/vibed';
 
 /**
  * POST /api/sandbox/cards/[id]/activate: sandbox-only shortcut that switches
@@ -17,20 +17,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const auth = await authenticate(req);
     const user = await ensureUser(auth);
 
-    const card = await getCardForUser(id, user.id);
-    if (!card) return cardNotFound(id);
-
-    if (!isSandboxKey()) {
+    // Safety gate: this endpoint only exists in Sandbox Mode. A live request
+    // is rejected outright, never silently rerouted to sandbox.
+    const mode = resolveMode(req);
+    if (mode !== 'sandbox') {
       return Response.json(
         {
           error: {
             code: 'SANDBOX_ONLY',
-            message: 'The sandbox activate endpoint only works with a vbd_test_ key. Swap VIBED_API_KEY for a test key to use it.',
+            message: 'Sandbox activation only runs in Sandbox Mode. Switch the mode toggle back to Sandbox.',
           },
         },
         { status: 400 },
       );
     }
+
+    const card = await getCardForUser(id, user.id, true);
+    if (!card) return cardNotFound(id);
 
     const idempotencyKey = randomUUID();
     const { data } = await sandboxActivateCard(card.vibed_card_id, idempotencyKey);

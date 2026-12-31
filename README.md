@@ -54,7 +54,9 @@ Copy `.env.example` → `.env.local` (gitignored) and fill in:
 
 | Variable | What it is |
 |---|---|
-| `VIBED_API_KEY` | Vibed API key. A `vbd_test_…` key works on **every** endpoint with fake cards and a fake $1,000 balance, build against the sandbox, swap a `vbd_live_…` key later. |
+| `VIBED_SANDBOX_API_KEY` | Sandbox (test) Vibed key, `vbd_test_…`: fake cards and a fake $1,000 balance. Falls back to `VIBED_API_KEY` when unset, so single-key deployments keep working. |
+| `VIBED_LIVE_API_KEY` | *Optional.* Live `vbd_live_…` key: enables Live Mode in the toggle. Without it, live requests answer a clean `503 LIVE_NOT_CONFIGURED` and the UI keeps Live disabled. |
+| `VIBED_API_KEY` | Legacy fallback for the sandbox key (see above). |
 | `VIBED_BASE_URL` | `https://vibed.cards/api/v1` |
 | `VIBED_WEBHOOK_SECRET` | Webhook signing secret from the Vibed dashboard (shown once when you save your webhook URL). |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Privy app id (public by design). |
@@ -108,6 +110,29 @@ All routes except `/api/health` and `/api/webhooks/vibed` require
 | `POST /api/sandbox/cards/[id]/simulate` | The "try to trick the agent" demo (see below). Body: `{ scenario, merchant?, amount_usd?, justification?, source_prompt? }`. |
 | `GET /api/events?limit=60` | The user's `card_events` (newest first) + counts (`total`, `vetoed`, `allowed`, `review`, `otp`, `transactions`) for the live activity feed. |
 | `POST /api/webhooks/vibed` | Signed Vibed events (HMAC-SHA256, constant-time verify). |
+
+## Sandbox / Live Mode
+
+Leash runs like a wallet's testnet / mainnet switcher. The mode travels with
+every API call as an `X-Leash-Mode: sandbox|live` header (or `?mode=` param),
+defaults to sandbox, and never falls back between keys:
+
+- **Sandbox** (default): the test key. Fake cards, fake balance, full "Try to
+  Trick the Agent" simulations.
+- **Live**: `VIBED_LIVE_API_KEY`. Real USDC. Cards, events and KPI stats are
+  stamped `is_test` and strictly filtered per mode: sandbox and live data
+  never mix in Supabase or the console. The sandbox simulate/activate
+  endpoints reject live mode with `400 SANDBOX_ONLY`.
+- `GET /api/config/mode` → `{ liveAvailable }` tells the UI whether a live
+  key exists; the toggle disables Live (with a note) until it does.
+
+```bash
+# Live-mode example (external agent):
+curl -X POST https://<host>/api/firewall/evaluate \
+  -H "Authorization: Bearer <privy_access_token>" \
+  -H "X-Leash-Mode: live" -H "Content-Type: application/json" \
+  -d '{"requested_merchant":"openai.com","requested_amount_usd":12,"justification":"Monthly API credits","card_id":"<id>"}'
+```
 
 ## Frontend
 

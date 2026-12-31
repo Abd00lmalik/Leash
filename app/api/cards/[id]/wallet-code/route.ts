@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { authenticate } from '@/lib/auth';
 import { cardNotFound, errorResponse } from '@/lib/api';
 import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey } from '@/lib/db';
-import { createWalletCode, isSandboxKey } from '@/lib/vibed';
+import { createWalletCode, resolveMode } from '@/lib/vibed';
 
 /**
  * POST /api/cards/[id]/wallet-code: prepare Apple Pay / Google Pay.
@@ -19,11 +19,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const auth = await authenticate(req);
     const user = await ensureUser(auth);
 
-    const card = await getCardForUser(id, user.id);
+    const mode = resolveMode(req);
+    const card = await getCardForUser(id, user.id, mode === 'sandbox');
     if (!card) return cardNotFound(id);
 
     const idempotencyKey = randomUUID();
-    const { data } = await createWalletCode(card.vibed_card_id, idempotencyKey);
+    const { data } = await createWalletCode(card.vibed_card_id, idempotencyKey, mode);
     await recordIdempotencyKey(idempotencyKey, 'vibed:cards.wallet-code');
 
     await logCardEvent({
@@ -32,7 +33,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       event_type: 'wallet_code.created',
       status: data.status ?? null,
       raw_payload: { id: data.id, status: data.status, livemode: data.livemode }, // wallet_link deliberately excluded
-      is_test: isSandboxKey(),
+      is_test: mode === 'sandbox',
     });
 
     return Response.json({

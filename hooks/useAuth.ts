@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 /**
- * Leash auth surface. One interface for the whole UI — `components/PrivyProvider`
+ * Leash auth surface. One interface for the whole UI: `components/PrivyProvider`
  * wires it to Privy (email / Google / wallet login + automatic embedded Solana
  * wallet), to the opt-in dev-token flow, or to an "unconfigured" stub.
  */

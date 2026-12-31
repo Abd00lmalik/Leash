@@ -4,7 +4,7 @@ import { authenticate } from '@/lib/auth';
 import { cardNotFound, errorResponse, parseBody } from '@/lib/api';
 import { ensureUser, getCardForUser, logAgentRequest, logCardEvent, recordIdempotencyKey, updateCardRow } from '@/lib/db';
 import { sandboxSimulateSchema, type SandboxSimulateBody } from '@/lib/schemas';
-import { isSandboxKey, sandboxSimulateTransaction } from '@/lib/vibed';
+import { resolveMode, sandboxSimulateTransaction } from '@/lib/vibed';
 import { screenAgentRequest, type FirewallResult } from '@/lib/firewall';
 
 /**
@@ -26,20 +26,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const auth = await authenticate(req);
     const user = await ensureUser(auth);
 
-    const card = await getCardForUser(id, user.id);
-    if (!card) return cardNotFound(id);
-
-    if (!isSandboxKey()) {
+    // Safety gate: simulations only exist in Sandbox Mode. A live request is
+    // rejected outright, never silently rerouted to sandbox.
+    const mode = resolveMode(req);
+    if (mode !== 'sandbox') {
       return Response.json(
         {
           error: {
             code: 'SANDBOX_ONLY',
-            message: 'Sandbox simulation needs a vbd_test_ key. Swap VIBED_API_KEY for a test key to use it.',
+            message: 'Sandbox simulations only run in Sandbox Mode. Switch the mode toggle back to Sandbox.',
           },
         },
         { status: 400 },
       );
     }
+
+    const card = await getCardForUser(id, user.id, true);
+    if (!card) return cardNotFound(id);
 
     const parsed = await parseBody(req, sandboxSimulateSchema);
     if (!parsed.ok) return parsed.response;

@@ -3,7 +3,7 @@
 import { Coins, Eye, EyeOff, ExternalLink, Fingerprint, Snowflake, Sparkles, Sun, Zap } from 'lucide-react';
 import { useState } from 'react';
 
-import { SandboxPill } from '@/components/ui/Pill';
+import { LivePill, SandboxPill } from '@/components/ui/Pill';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { GradientButton } from '@/components/ui/Button';
 import { pushToast } from '@/components/ui/Toast';
@@ -39,7 +39,9 @@ export function CardControls({
   const [activating, setActivating] = useState(false);
   const frozen = card.status === 'frozen';
   const pending = card.activation_pending;
-  const sandbox = /^pp_test_/.test(card.vibed_card_id);
+  // Mode stamp comes from the DB row (migration 002), not the card-id prefix:
+  // sandbox cards always wear the SANDBOX badge, live cards the LIVE one.
+  const isSandboxCard = card.is_test !== false;
 
   async function toggleFreeze() {
     setFreezing(true);
@@ -88,7 +90,7 @@ export function CardControls({
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
-          {sandbox ? <SandboxPill /> : null}
+          {isSandboxCard ? <SandboxPill /> : <LivePill />}
           {pending ? (
             <span className="status-pending">Switching on…</span>
           ) : frozen ? (
@@ -146,7 +148,7 @@ export function CardControls({
           <p className="mt-1 text-xs leading-relaxed text-amber-200/80">
             A virtual card switches on a few minutes after its first top-up (polling every 30s). In the sandbox you can switch it on at once.
           </p>
-          {sandbox ? (
+          {isSandboxCard ? (
             <button
               type="button"
               onClick={activateNow}

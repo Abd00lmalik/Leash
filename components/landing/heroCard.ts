@@ -15,5 +15,6 @@ export const HERO_CARD: VirtualCard = {
   max_spend_usd: 25,
   purpose: 'Monthly LLM API budget',
   created_at: '2026-12-30T12:00:00Z',
+  is_test: true,
   updated_at: '2026-12-30T12:00:00Z',
 };

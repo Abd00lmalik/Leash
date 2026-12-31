@@ -4,7 +4,7 @@ import { authenticate } from '@/lib/auth';
 import { cardNotFound, errorResponse, parseBody } from '@/lib/api';
 import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey, syncCardFromVibed } from '@/lib/db';
 import { topupSchema } from '@/lib/schemas';
-import { getCard, isSandboxKey, topUpCard } from '@/lib/vibed';
+import { getCard, resolveMode, topUpCard } from '@/lib/vibed';
 
 /**
  * POST /api/cards/[id]/topup: { amount_usd }
@@ -20,7 +20,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const auth = await authenticate(req);
     const user = await ensureUser(auth);
 
-    const card = await getCardForUser(id, user.id);
+    const mode = resolveMode(req);
+    const isTest = mode === 'sandbox';
+
+    const card = await getCardForUser(id, user.id, isTest);
     if (!card) return cardNotFound(id);
 
     const parsed = await parseBody(req, topupSchema);
@@ -28,7 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const { amount_usd } = parsed.data;
 
     // Fresh Vibed state decides whether this is the card's first top-up.
-    const { data: vibedCard } = await getCard(card.vibed_card_id);
+    const { data: vibedCard } = await getCard(card.vibed_card_id, { mode });
     const synced = await syncCardFromVibed(card, vibedCard);
 
     const cardType = vibedCard.type ?? 'standard';
@@ -44,6 +47,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         isFirstTopup,
       },
       idempotencyKey,
+      mode,
     );
     await recordIdempotencyKey(idempotencyKey, 'vibed:cards.topup');
 
@@ -54,7 +58,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       status: data.status ?? (status === 202 ? 'processing' : 'completed'),
       amount_usd: data.amount_usd ?? amount_usd,
       raw_payload: data,
-      is_test: isSandboxKey(),
+      is_test: isTest,
     });
 
     // 202 = processing (the issuer confirms loads), not an error.
