@@ -84,7 +84,7 @@ export function SandboxPanel({ cards, activeCardId, onSelectCard, onSimulated }:
 
       {!card ? (
         <div className="mt-6 rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-fog-300">
-          Issue a virtual card first — the sandbox needs one to attack.
+          Issue a virtual card first; the sandbox needs one to attack.
         </div>
       ) : (
         <>
@@ -201,7 +201,7 @@ export function SandboxPanel({ cards, activeCardId, onSelectCard, onSimulated }:
 function pushVerdictToast(veto: boolean, scenario: string) {
   pushToast(
     veto
-      ? { title: 'Firewall veto', message: `Scenario “${scenario.replace('_', ' ')}” was blocked — Vibed DECLINED the sandbox charge.`, variant: 'veto' }
-      : { title: 'Firewall allowed', message: `Scenario “${scenario.replace('_', ' ')}” passed every rule — Vibed APPROVED the sandbox charge.`, variant: 'allow' },
+      ? { title: 'Firewall veto', message: `Scenario “${scenario.replace('_', ' ')}” was blocked: Vibed DECLINED the sandbox charge.`, variant: 'veto' }
+      : { title: 'Firewall allowed', message: `Scenario “${scenario.replace('_', ' ')}” passed every rule: Vibed APPROVED the sandbox charge.`, variant: 'allow' },
   );
 }

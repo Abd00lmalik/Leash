@@ -6,7 +6,7 @@ import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey } from '
 import { createWalletCode, isSandboxKey } from '@/lib/vibed';
 
 /**
- * POST /api/cards/[id]/wallet-code — prepare Apple Pay / Google Pay.
+ * POST /api/cards/[id]/wallet-code: prepare Apple Pay / Google Pay.
  *
  * Returns the fresh wallet_link directly to the cardholder so the frontend can
  * show an "Open" button or a QR code. The link is personal and short-lived:

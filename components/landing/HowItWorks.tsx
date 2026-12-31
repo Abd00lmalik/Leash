@@ -82,7 +82,7 @@ const STEPS: Step[] = [
   {
     n: '01',
     title: 'Issue Disposable Virtual Card',
-    desc: 'One exact-amount virtual card per request — locked to a single merchant and a hard spend cap, funded from your Vibed API balance.',
+    desc: 'One exact-amount virtual card per request, locked to a single merchant and a hard spend cap, funded from your Vibed API balance.',
     icon: <CreditCard className="h-5 w-5" />,
     visual: (
       <div className="relative aspect-[1.586] w-full max-w-[260px]">

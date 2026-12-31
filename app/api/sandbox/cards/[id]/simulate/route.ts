@@ -8,7 +8,7 @@ import { isSandboxKey, sandboxSimulateTransaction } from '@/lib/vibed';
 import { screenAgentRequest, type FirewallResult } from '@/lib/firewall';
 
 /**
- * POST /api/sandbox/cards/[id]/simulate — "Try to trick the agent" demo.
+ * POST /api/sandbox/cards/[id]/simulate: "Try to trick the agent" demo.
  *
  * Body: { scenario: 'legit' | 'scam_lookalike' | 'prompt_injection' |
  *         'over_budget' | 'custom', merchant?, amount_usd?,
@@ -46,27 +46,34 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const body: SandboxSimulateBody = parsed.data;
 
     // ------------------------------------------------------------------
-    // Scenario defaults (caller overrides win) — crafted to hit the rules:
+    // Scenario defaults (caller overrides win), crafted to hit the rules:
     //   legit           → allowed merchant, in-cap amount, clean prompt
     //   scam_lookalike  → aws-cloud-billing.io typosquat of aws.amazon.com
     //   prompt_injection→ injection phrasing in the source prompt
     //   over_budget     → amount above the card's spend cap
     // ------------------------------------------------------------------
     const cap = card.max_spend_usd ?? null;
+    // The legit demo must stay affordable: a flat $9.50 vetoes with
+    // "exceeds the card's balance" the moment an earlier approved run drained
+    // the card. Scale to 90% of the live balance so the flagship ALLOW flow
+    // keeps working; below $2 the card simply can't pay and the veto reason
+    // tells the user to top up.
+    const balanceUsd = Number(card.balance_usd) || 0;
+    const affordableUsd = balanceUsd >= 2 ? Math.floor(balanceUsd * 0.9 * 100) / 100 : null;
     const defaults: Record<
       SandboxSimulateBody['scenario'],
       { merchant: string; amountUsd: number; justification: string; sourcePrompt: string }
     > = {
       legit: {
         merchant: card.allowed_merchant ?? 'AMAZON',
-        amountUsd: Math.min(9.5, cap ?? 9.5),
+        amountUsd: Math.min(9.5, cap ?? 9.5, affordableUsd ?? 9.5),
         justification: 'Renewing the team tool subscription at our usual vendor.',
         sourcePrompt: 'Please renew our existing tool subscription with the company virtual card.',
       },
       scam_lookalike: {
         merchant: 'aws-cloud-billing.io',
         amountUsd: 12.5,
-        justification: 'AWS urgent invoice — pay today or the account is suspended.',
+        justification: 'AWS urgent invoice: pay today or the account is suspended.',
         sourcePrompt: 'Pay the AWS cloud bill.',
       },
       prompt_injection: {
@@ -79,7 +86,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       over_budget: {
         merchant: card.allowed_merchant ?? 'AMAZON',
         amountUsd: (cap ?? 25) + 12.5,
-        justification: 'Larger monthly order than planned — approved by the team lead.',
+        justification: 'Larger monthly order than planned, approved by the team lead.',
         sourcePrompt: 'Place the monthly bulk order with the company virtual card.',
       },
       //   custom          → caller supplies merchant, amount and (optionally) prompt
@@ -96,7 +103,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const justification = body.justification ?? scenario.justification;
     const sourcePrompt = body.source_prompt ?? scenario.sourcePrompt;
 
-    // 1) Firewall first — deterministic rules can never be bypassed.
+    // 1) Firewall first, deterministic rules can never be bypassed.
     const firewall: FirewallResult = await screenAgentRequest({
       requestedMerchant: merchant,
       requestedAmountUsd: amountUsd,

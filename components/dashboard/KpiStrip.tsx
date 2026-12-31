@@ -28,8 +28,17 @@ export function KpiTile({ icon, label, value, sub, tone = 'mint', format = forma
   } as const;
   return (
     <StaggerItem>
-      <div className="glass-panel glass-panel-hover relative min-w-0 overflow-hidden rounded-3xl p-4 sm:p-5">
+      <div
+        className="glass-panel glass-panel-hover spotlight-host foil relative min-w-0 cursor-default overflow-hidden rounded-3xl p-4 sm:p-5"
+        onMouseMove={(e) => {
+          // Mouse-tracking radial spotlight: CSS vars consumed by .spotlight.
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
+          e.currentTarget.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
+        }}
+      >
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: glows[tone] }} />
+        <span aria-hidden className="spotlight" />
         <div className="relative min-w-0">
           <p className="font-mono text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-fog-400 sm:text-[11px] sm:tracking-[0.16em]">{label}</p>
           <div className="mt-2 flex min-w-0 items-center justify-between gap-2 sm:gap-3">

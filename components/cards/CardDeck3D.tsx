@@ -87,7 +87,7 @@ export function CardDeck3D({
           </span>
           <div>
             <p className="font-display text-lg font-semibold text-fog-100">No virtual cards yet</p>
-            <p className="mt-1 max-w-xs text-sm text-fog-300">Issue a disposable virtual card for your agent — locked to one merchant and a hard spend cap.</p>
+            <p className="mt-1 max-w-xs text-sm text-fog-300">Issue a disposable virtual card for your agent, locked to one merchant and a hard spend cap.</p>
           </div>
           {onCreateCard ? (
             <GradientButton icon={<Plus className="h-4 w-4" />} onClick={onCreateCard}>
@@ -128,7 +128,7 @@ export function CardDeck3D({
                   onClick={() => (isFront ? undefined : onSelect(card.id))}
                   role={isFront ? undefined : 'button'}
                   aria-label={isFront ? undefined : `Bring ${cardDisplayName(card)} to the front`}
-                  className={isFront ? '' : 'cursor-pointer'}
+                  className={isFront ? 'hover-ring rounded-[24px]' : 'cursor-pointer'}
                   whileHover={isFront || reduce ? undefined : { scale: 1 - depth * 0.045 + 0.02 }}
                 >
                   {isFront ? (

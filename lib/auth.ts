@@ -12,18 +12,18 @@ import 'server-only';
  * `getAccessToken()` (@privy-io/react-auth), sent as
  * `Authorization: Bearer <token>`. If that header is absent, the `privy-token`
  * cookie is used as a fallback. The token is verified with
- * `PrivyClient.verifyAuthToken()` — the SDK's ES256 check against Privy's own
- * verification key — which returns the signed claims (userId = the Privy DID).
+ * `PrivyClient.verifyAuthToken()`, the SDK's ES256 check against Privy's own
+ * verification key, which returns the signed claims (userId = the Privy DID).
  * The user profile (email / wallet) is fetched separately, best-effort, and
  * cached; a profile fetch failure never fails authentication.
  *
  * The app secret and every token verification stay on the server. Failed
  * verifications are logged with a precise reason (expired / wrong app /
- * malformed) — never with the raw token.
+ * malformed), never with the raw token.
  */
 
 export interface AuthenticatedUser {
-  /** Privy DID, e.g. did:privy:… — used as the Vibed client_ref. */
+  /** Privy DID, e.g. did:privy:…, used as the Vibed client_ref. */
   privyUserId: string;
   email: string | null;
   walletAddress: string | null;
@@ -83,7 +83,7 @@ function readBearerToken(req: Request): string | null {
 }
 
 /**
- * Decodes — but never verifies and never logs — the JWT payload locally so a
+ * Decodes (but never verifies and never logs) the JWT payload locally so a
  * failed verification can be logged with a precise reason: expired, issued for
  * a different app, or malformed. Only the non-sensitive `exp` / `aud` / `sub`
  * presence claims are inspected; the token and signature stay out of logs.
@@ -137,7 +137,7 @@ async function fetchProfile(client: PrivyClient, privyUserId: string): Promise<C
     profileCache.set(privyUserId, entry);
     return entry;
   } catch {
-    // getUserById is rate-limited; enrichment is optional — the token itself
+    // getUserById is rate-limited; enrichment is optional, the token itself
     // already verified. Retry profile again after the TTL.
     const entry: CachedProfile = { expiresAt: Date.now() + PROFILE_TTL_MS, email: null, walletAddress: null };
     profileCache.set(privyUserId, entry);

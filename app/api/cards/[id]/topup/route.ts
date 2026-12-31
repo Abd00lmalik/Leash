@@ -7,7 +7,7 @@ import { topupSchema } from '@/lib/schemas';
 import { getCard, isSandboxKey, topUpCard } from '@/lib/vibed';
 
 /**
- * POST /api/cards/[id]/topup — { amount_usd }
+ * POST /api/cards/[id]/topup: { amount_usd }
  *
  * Client-side guard: minimum 9 USD (online shopping cards 5 USD); a standard
  * card's first top-up at least first_topup_min_usd (10 USD). Calls Vibed
@@ -57,7 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       is_test: isSandboxKey(),
     });
 
-    // 202 = processing (the issuer confirms loads) — not an error.
+    // 202 = processing (the issuer confirms loads), not an error.
     return Response.json(
       {
         topup: data,

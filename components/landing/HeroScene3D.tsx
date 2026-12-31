@@ -258,7 +258,16 @@ function ParticleField({ count = 650 }: { count?: number }) {
   );
 }
 
-export default function HeroScene3D({ pointer, dprMax = 1.8 }: { pointer: MutableRefObject<HeroPointer>; dprMax?: number }) {
+export default function HeroScene3D({
+  pointer,
+  impulse,
+  dprMax = 1.8,
+}: {
+  pointer: MutableRefObject<HeroPointer>;
+  /** performance.now() timestamp of the last click, driving the attack shockwave. */
+  impulse: MutableRefObject<number>;
+  dprMax?: number;
+}) {
   return (
     <Canvas
       dpr={[1, dprMax]}
@@ -274,6 +283,56 @@ export default function HeroScene3D({ pointer, dprMax = 1.8 }: { pointer: Mutabl
       <FloatingCard pointer={pointer} />
       <FirewallRings />
       <ParticleField />
+      <AttackShockwave impulse={impulse} />
     </Canvas>
+  );
+}
+
+/**
+ * "ATTACK BLOCKED" interaction: a simulated attack on the hero card spawns an
+ * expanding crimson shockwave (two counter-rotating rings + a light flash)
+ * from the card's position. The meshes stay mounted and are only made
+ * visible during the ~1.3s window, so no React re-render is involved.
+ */
+function AttackShockwave({ impulse }: { impulse: MutableRefObject<number> }) {
+  const ringA = useRef<THREE.Mesh>(null);
+  const ringB = useRef<THREE.Mesh>(null);
+  const flash = useRef<THREE.PointLight>(null);
+  const DURATION_MS = 1300;
+
+  useFrame(() => {
+    const age = performance.now() - impulse.current;
+    const active = age >= 0 && age < DURATION_MS;
+    const t = active ? Math.min(age / DURATION_MS, 1) : 1;
+    const ease = 1 - Math.pow(1 - t, 3); // cubic ease-out
+    for (const [mesh, dir] of [
+      [ringA.current, 1],
+      [ringB.current, -1],
+    ] as const) {
+      if (!mesh) continue;
+      mesh.visible = active;
+      if (!active) continue;
+      mesh.scale.setScalar(0.35 + ease * 7.2);
+      mesh.rotation.z = dir * ease * 0.9;
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      material.opacity = Math.pow(1 - t, 2) * 0.95;
+    }
+    if (flash.current) {
+      flash.current.intensity = active ? Math.pow(1 - t, 1.6) * 46 : 0;
+    }
+  });
+
+  return (
+    <group position={[0, 0.25, 0.35]}>
+      <mesh ref={ringA}>
+        <torusGeometry args={[1.15, 0.05, 8, 96]} />
+        <meshBasicMaterial color="#F43F5E" transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh ref={ringB}>
+        <torusGeometry args={[1.15, 0.028, 8, 96]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <pointLight ref={flash} color="#F43F5E" distance={12} intensity={0} />
+    </group>
   );
 }

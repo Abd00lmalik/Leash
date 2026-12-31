@@ -5,7 +5,7 @@ import { cardNotFound, errorResponse } from '@/lib/api';
 import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey, updateCardRow } from '@/lib/db';
 import { isSandboxKey, unfreezeCard } from '@/lib/vibed';
 
-/** POST /api/cards/[id]/unfreeze — turns the virtual card back on. */
+/** POST /api/cards/[id]/unfreeze: turns the virtual card back on. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;

@@ -4,7 +4,7 @@ import 'server-only';
 /**
  * Typed server-side client for the Vibed white-label Cards API.
  *
- * Reference: https://vibed.cards/llms.txt — OpenAPI: https://vibed.cards/openapi.json
+ * Reference: https://vibed.cards/llms.txt, OpenAPI: https://vibed.cards/openapi.json
  * All requests carry `Authorization: Bearer <VIBED_API_KEY>`; every POST sends an
  * `Idempotency-Key` header (auto-generated unless the caller provides one).
  * The API key and everything returned from these calls stay on the server.
@@ -38,7 +38,7 @@ export interface VibedCard {
   /** True until a few minutes after the first top-up (card can't pay yet). */
   activation_pending?: boolean | null;
   balance_as_of?: string | null;
-  // Present only on ?reveal=true — never persisted, returned to the caller only.
+  // Present only on ?reveal=true, never persisted, returned to the caller only.
   number?: string;
   cvv?: string;
   billing_address?: string;

@@ -3,7 +3,7 @@
 import { PrivyProvider as PrivyProviderInner, usePrivy, type PrivyClientConfig } from '@privy-io/react-auth';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { LeashMark } from '@/components/LeashLogo';
+import { LEASH_MARK_SVG } from '@/components/LeashLogo';
 import { pushToast } from '@/components/ui/Toast';
 import { AuthContext, type AuthContextValue, type AuthUserInfo } from '@/hooks/useAuth';
 
@@ -17,7 +17,7 @@ import { AuthContext, type AuthContextValue, type AuthUserInfo } from '@/hooks/u
  *
  * When NEXT_PUBLIC_PRIVY_APP_ID is not configured (placeholder), the provider
  * falls back to the opt-in dev-token flow so the UI can be exercised locally
- * (DEV ONLY — the server must also allow it via LEASH_DEV_AUTH_*).
+ * (DEV ONLY, the server must also allow it via LEASH_DEV_AUTH_*).
  */
 
 const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID ?? '';
@@ -32,11 +32,13 @@ const privyConfig: PrivyClientConfig = {
   appearance: {
     theme: 'dark',
     accentColor: '#10B981',
-    logo: <LeashMark size={40} title="Leash" />,
+    // Privy validates the element type: it must be a string or a plain
+    // svg/img element, so pass the raw mark (a component element would warn
+    // and render nothing).
+    logo: LEASH_MARK_SVG,
     landingHeader: 'Welcome to Leash',
     loginMessage: 'Sign in to open your Firewall Console.',
     showWalletLoginFirst: false,
-    walletChainType: 'solana-only',
   },
   loginMethods: ['email', 'google', 'wallet'],
   // Vibed is a USDC-on-Solana product: give every user without a wallet an
@@ -102,7 +104,7 @@ function DevAuthProvider({ children }: { children: ReactNode }) {
       login: () => {
         window.sessionStorage.setItem(DEV_SESSION_KEY, '1');
         setSession(true);
-        pushToast({ title: 'Dev session started', message: 'Privy is not configured — you are using the local dev bypass.', variant: 'warning' });
+        pushToast({ title: 'Dev session started', message: 'Privy is not configured; you are using the local dev bypass.', variant: 'warning' });
       },
       logout: async () => {
         window.sessionStorage.removeItem(DEV_SESSION_KEY);

@@ -6,7 +6,7 @@ import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey, updateC
 import { isSandboxKey, sandboxActivateCard } from '@/lib/vibed';
 
 /**
- * POST /api/sandbox/cards/[id]/activate — sandbox-only shortcut that switches
+ * POST /api/sandbox/cards/[id]/activate: sandbox-only shortcut that switches
  * a test virtual card on at once (POST /sandbox/cards/{id}/activate) instead
  * of waiting the usual ~30s after the first top-up. Syncs activation_pending:
  * false and status 'active' into Supabase.

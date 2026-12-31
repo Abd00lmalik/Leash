@@ -108,7 +108,7 @@ export function LandingPage() {
           >
             <HeroScene3DLazy className="h-[360px] sm:h-[500px] lg:h-[640px]" />
             <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-fog-600">
-              Move your cursor — the firewall rings track it
+              Move your cursor · click the card to fire an attack
             </p>
           </motion.div>
         </section>
@@ -122,7 +122,7 @@ export function LandingPage() {
             </h2>
             <p className="mt-4 max-w-lg text-base leading-relaxed text-fog-300">
               Levenshtein + homoglyph checks against the card&rsquo;s allowed merchant, a prompt-injection scan of the
-              agent&rsquo;s prompt, and exact-amount caps. The LLM layer can only escalate — it can never approve what the
+              agent&rsquo;s prompt, and exact-amount caps. The LLM layer can only escalate, it can never approve what the
               rules vetoed.
             </p>
             <Reveal delay={0.1}>
@@ -164,7 +164,7 @@ export function LandingPage() {
                 Ready to put your agent on a Leash?
               </h2>
               <p className="relative mx-auto mt-3 max-w-xl text-sm leading-relaxed text-fog-300 sm:text-base">
-                Sign in with email, Google or a wallet — Leash creates an embedded wallet for you — then issue your first
+                Sign in with email, Google or a wallet. Leash creates an embedded wallet for you, then issue your first
                 sandbox virtual card in seconds.
               </p>
               <div className="relative mt-8 flex justify-center">

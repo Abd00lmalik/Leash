@@ -122,12 +122,12 @@ export function CardFaceBack({
             <div className="flex gap-[10%]">
               <div>
                 <p className="text-[clamp(8px,3cqw,10px)] uppercase tracking-[0.16em] text-fog-400">Expiry</p>
-                <p className="font-mono text-[clamp(12px,4.4cqw,15px)] tabular-nums text-fog-100">{reveal.expiry ?? '—'}</p>
+                <p className="font-mono text-[clamp(12px,4.4cqw,15px)] tabular-nums text-fog-100">{reveal.expiry ?? 'N/A'}</p>
               </div>
               <div>
                 <p className="text-[clamp(8px,3cqw,10px)] uppercase tracking-[0.16em] text-fog-400">CVV</p>
                 <div className="flex items-center gap-2">
-                  <p className="font-mono text-[clamp(12px,4.4cqw,15px)] tabular-nums text-fog-100">{reveal.cvv ?? '—'}</p>
+                  <p className="font-mono text-[clamp(12px,4.4cqw,15px)] tabular-nums text-fog-100">{reveal.cvv ?? 'N/A'}</p>
                   <CopyButton value={reveal.cvv} label="CVV" mono />
                 </div>
               </div>
@@ -142,7 +142,7 @@ export function CardFaceBack({
           <div className="flex flex-1 items-center justify-center">
             <p className="max-w-[90%] text-center text-[clamp(10px,3.4cqw,12px)] leading-relaxed text-fog-300">
               {reveal?.details_url
-                ? 'Vibed shows these details on its own secure page — use the “Open secure details” button.'
+                ? 'Vibed shows these details on its own secure page; use the “Open secure details” button.'
                 : 'Details unavailable right now. Hide and try again.'}
             </p>
           </div>
@@ -163,7 +163,7 @@ export function CardFaceBack({
 /**
  * Tilt + holographic glare + Y-axis flip. The outer layer follows the pointer
  * (3D perspective tilt); the inner layers flip 180° for the reveal. Revealed
- * details live only in props/state — never in localStorage.
+ * details live only in props/state, never in localStorage.
  */
 export function InteractiveCard({
   card,

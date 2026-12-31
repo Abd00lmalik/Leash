@@ -10,7 +10,7 @@ import { getCard, type VibedCard } from '@/lib/vibed';
  * activation_pending / balance_usd / last4 into Supabase, and returns the card
  * plus its recent events. With ?reveal=true the sensitive card details
  * (number / cvv / expiry / billing_address / details_url) are forwarded to the
- * cardholder response only — never cached or stored in Supabase.
+ * cardholder response only, never cached or stored in Supabase.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {

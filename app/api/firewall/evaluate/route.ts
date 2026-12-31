@@ -6,7 +6,7 @@ import { isSandboxKey } from '@/lib/vibed';
 import { screenAgentRequest } from '@/lib/firewall';
 
 /**
- * POST /api/firewall/evaluate — screen an AI agent purchase request.
+ * POST /api/firewall/evaluate: screen an AI agent purchase request.
  *
  * Body: { requested_merchant, requested_amount_usd, justification,
  *         source_prompt?, card_id? }

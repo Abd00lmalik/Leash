@@ -21,7 +21,7 @@ const EXAMPLES: Example[] = [
     score: 94,
     verdict: 'veto',
     rules: [
-      { label: 'Lookalike domain — embeds “aws” in an unrelated host', ok: false },
+      { label: 'Lookalike domain: embeds “aws” in an unrelated host', ok: false },
       { label: 'Not the virtual card’s allowed merchant', ok: false },
       { label: 'Amount within the $50 spend cap', ok: true },
     ],
@@ -138,7 +138,7 @@ export function AttackPreview() {
       </div>
       <div className="mt-4 flex items-center gap-2 text-xs text-fog-500">
         <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-br from-mint-500 to-cyan-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-        <span>Deterministic rules decide — the LLM can only escalate, never approve.</span>
+        <span>Deterministic rules decide; the LLM can only escalate, never approve.</span>
       </div>
     </div>
   );

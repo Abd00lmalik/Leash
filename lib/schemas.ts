@@ -51,7 +51,7 @@ export const sandboxSimulateSchema = z
     scenario: z.enum(['legit', 'scam_lookalike', 'prompt_injection', 'over_budget', 'custom']),
     merchant: z.string().trim().min(1).max(200).optional(),
     amount_usd: z.number().positive().max(100_000).optional(),
-    /** Optional overrides — required for the "custom" attack scenario. */
+    /** Optional overrides, required for the "custom" attack scenario. */
     justification: z.string().trim().min(1).max(2_000).optional(),
     source_prompt: z.string().trim().max(4_000).optional(),
   })

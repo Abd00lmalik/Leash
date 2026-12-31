@@ -62,7 +62,7 @@ export function CardControls({
     setActivating(true);
     try {
       await request<SandboxCardResponse>(`/api/sandbox/cards/${card.id}/activate`, { method: 'POST' });
-      pushToast({ title: 'Virtual card switched on', message: 'Sandbox activation complete — it can pay now.', variant: 'success' });
+      pushToast({ title: 'Virtual card switched on', message: 'Sandbox activation complete; it can pay now.', variant: 'success' });
       onRefresh();
     } catch (err) {
       notifyApiError(err);
@@ -159,7 +159,7 @@ export function CardControls({
         </div>
       ) : null}
 
-      {/* Revealed details (desktop convenience — also shown on the card back) */}
+      {/* Revealed details (desktop convenience, also shown on the card back) */}
       {flipped ? (
         <div className="mt-4 rounded-2xl border border-mint-500/30 bg-mint-500/[0.06] p-4">
           <div className="flex items-center justify-between">
@@ -174,9 +174,9 @@ export function CardControls({
             <div className="mt-3 grid grid-cols-[1fr_auto] items-center gap-2">
               <p className="font-mono text-lg font-semibold tabular-nums tracking-[0.08em] text-fog-100">{formatPan(reveal.number)}</p>
               <CopyButton value={reveal.number} label="PAN" />
-              <p className="font-mono text-sm text-fog-200">Exp {reveal.expiry ?? '—'}</p>
+              <p className="font-mono text-sm text-fog-200">Exp {reveal.expiry ?? 'N/A'}</p>
               <CopyButton value={reveal.expiry} label="Exp" />
-              <p className="font-mono text-sm text-fog-200">CVV {reveal.cvv ?? '—'}</p>
+              <p className="font-mono text-sm text-fog-200">CVV {reveal.cvv ?? 'N/A'}</p>
               <CopyButton value={reveal.cvv} label="CVV" mono />
             </div>
           ) : null}

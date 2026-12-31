@@ -5,7 +5,7 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
 }
 
 export function formatUsd(amount: number | null | undefined, opts: { compact?: boolean; precise?: boolean } = {}): string {
-  if (amount == null || Number.isNaN(amount)) return '—';
+  if (amount == null || Number.isNaN(amount)) return 'N/A';
   const { compact = false, precise = false } = opts;
   const fractionDigits = precise ? 2 : Math.abs(amount) >= 1000 ? 0 : 2;
   const formatter = new Intl.NumberFormat('en-US', {
@@ -47,7 +47,7 @@ export function relativeTime(iso: string | null | undefined): string {
 }
 
 export function shortId(id: string | null | undefined, front = 10, back = 4): string {
-  if (!id) return '—';
+  if (!id) return 'N/A';
   if (id.length <= front + back + 1) return id;
   return `${id.slice(0, front)}…${id.slice(-back)}`;
 }

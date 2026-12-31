@@ -182,7 +182,7 @@ export function ActivityFeed({
         </div>
       ) : visible.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-fog-400">
-          {filter === 'all' ? 'No events yet — issue a virtual card or run a sandbox scenario to see webhooks stream in.' : 'Nothing matches this filter yet.'}
+          {filter === 'all' ? 'No events yet. Issue a virtual card or run a sandbox scenario to see webhooks stream in.' : 'Nothing matches this filter yet.'}
         </p>
       ) : (
         <ul className="mt-4 space-y-2">
@@ -208,7 +208,7 @@ export function ActivityFeed({
                       {event.status ? <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fog-500">{event.status}</span> : null}
                     </div>
                     <p className="mt-0.5 truncate font-mono text-xs text-fog-400">
-                      {card ? `${card.label?.trim() || 'Virtual card'} · ····${card.last4 ?? '····'}` : event.vibed_card_id ?? '—'}
+                      {card ? `${card.label?.trim() || 'Virtual card'} · ····${card.last4 ?? '····'}` : event.vibed_card_id ?? 'N/A'}
                       {event.merchant ? ` · ${event.merchant}` : ''}
                     </p>
                     {event.event_type === 'card.otp' && event.otp_code ? (

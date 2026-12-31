@@ -6,7 +6,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
  * Supabase service-role client (server side ONLY).
  *
  * The service role key bypasses Row Level Security and must never be exposed
- * to the browser — never prefix it with NEXT_PUBLIC_ and never import this
+ * to the browser, never prefix it with NEXT_PUBLIC_ and never import this
  * module from a client component (the `server-only` guard enforces that).
  */
 

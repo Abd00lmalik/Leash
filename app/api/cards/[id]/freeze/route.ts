@@ -5,7 +5,7 @@ import { cardNotFound, errorResponse } from '@/lib/api';
 import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey, updateCardRow } from '@/lib/db';
 import { freezeCard, isSandboxKey } from '@/lib/vibed';
 
-/** POST /api/cards/[id]/freeze — blocks new payments on the virtual card. */
+/** POST /api/cards/[id]/freeze: blocks new payments on the virtual card. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;

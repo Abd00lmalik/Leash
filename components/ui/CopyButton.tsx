@@ -26,7 +26,7 @@ export function CopyButton({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1400);
     } catch {
-      /* clipboard unavailable (insecure context) — silently ignore */
+      /* clipboard unavailable (insecure context), silently ignore */
     }
   }
 

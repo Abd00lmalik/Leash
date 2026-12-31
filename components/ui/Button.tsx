@@ -15,7 +15,7 @@ export interface GradientButtonProps extends ButtonHTMLAttributes<HTMLButtonElem
   fullWidth?: boolean;
 }
 
-/** Gradient, glowing button — never a flat solid color. */
+/** Gradient, glowing button, never a flat solid color. */
 export function GradientButton({
   variant = 'mint',
   size = 'md',

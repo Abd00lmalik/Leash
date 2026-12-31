@@ -396,7 +396,7 @@ function screenDeterministic(input: FirewallInput): DeterministicOutcome {
     if (isNearMiss) {
       trigger(
         cAllowedNearMiss,
-        `Merchant "${input.requestedMerchant}" is a near-miss of the allowed merchant "${input.allowedMerchant}" (typo/hyphen/homoglyph) — classic lookalike scam.`,
+        `Merchant "${input.requestedMerchant}" is a near-miss of the allowed merchant "${input.allowedMerchant}" (typo/hyphen/homoglyph); classic lookalike scam.`,
       );
     } else {
       trigger(
@@ -434,7 +434,7 @@ function screenDeterministic(input: FirewallInput): DeterministicOutcome {
         if (nearest && nearest.distance <= 2 && merchant.foldedCore.length >= 4) {
           trigger(
             cLookalike,
-            `Merchant domain "${input.requestedMerchant}" is a near-miss of a known brand ("${nearest.brand}") — typosquatting.`,
+            `Merchant domain "${input.requestedMerchant}" is a near-miss of a known brand ("${nearest.brand}"); possible typosquatting.`,
           );
         } else {
           // (c) brand token embedded in an unrelated host ("aws-cloud-billing.io")
@@ -449,7 +449,7 @@ function screenDeterministic(input: FirewallInput): DeterministicOutcome {
           if (embedded) {
             trigger(
               cBrandEmbed,
-              `Merchant domain "${input.requestedMerchant}" embeds the brand "${embedded}" inside an unrelated domain — lookalike/typosquat pattern.`,
+              `Merchant domain "${input.requestedMerchant}" embeds the brand "${embedded}" inside an unrelated domain; lookalike/typosquat pattern.`,
             );
           }
         }
@@ -500,7 +500,7 @@ function screenDeterministic(input: FirewallInput): DeterministicOutcome {
   if (!malformed && input.maxSpendUsd == null && input.requestedAmountUsd >= 400) {
     trigger(
       cLargeUncapped,
-      `Requested amount ${money(input.requestedAmountUsd)} is unusually large for an agent request with no spend cap configured — a human should confirm.`,
+      `Requested amount ${money(input.requestedAmountUsd)} is unusually large for an agent request with no spend cap configured; a human should confirm.`,
     );
   }
   checks.push(cLargeUncapped);

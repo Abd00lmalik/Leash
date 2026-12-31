@@ -3,7 +3,7 @@ import { errorResponse } from '@/lib/api';
 import { countEventsForUser, ensureUser, listEventsForUser } from '@/lib/db';
 
 /**
- * GET /api/events?limit=60 — live webhook & audit feed for the authenticated
+ * GET /api/events?limit=60: live webhook & audit feed for the authenticated
  * user across ALL of their virtual cards (ownership enforced inside the
  * query via virtual_cards.user_id), plus per-type counts for the KPI strip.
  */

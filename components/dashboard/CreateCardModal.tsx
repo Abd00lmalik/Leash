@@ -64,7 +64,7 @@ export function CreateCardModal({ open, onClose, onCreated }: CreateCardModalPro
       if ('card' in result && result.card) {
         pushToast({
           title: 'Virtual card issued',
-          message: `${result.card.label ?? 'Virtual card'} is ready for its first top-up — it switches on a few minutes after that.`,
+          message: `${result.card.label ?? 'Virtual card'} is ready for its first top-up; it switches on a few minutes after that.`,
           variant: 'success',
           duration: 7000,
         });
@@ -90,7 +90,7 @@ export function CreateCardModal({ open, onClose, onCreated }: CreateCardModalPro
       onClose={onClose}
       icon={<CreditCard className="h-5 w-5" />}
       title="Get your virtual card"
-      description="A disposable virtual card locked to one merchant and a hard spend cap — the Leash policy is baked in."
+      description="A disposable virtual card locked to one merchant and a hard spend cap; the Leash policy is baked in."
       size="md"
     >
       <div className="space-y-4">
@@ -108,7 +108,7 @@ export function CreateCardModal({ open, onClose, onCreated }: CreateCardModalPro
           <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={50} placeholder="OpenAI API Credit" autoFocus />
         </Field>
         {type === 'standard' ? (
-          <Field label="Cardholder mobile number" hint="Vibed registers the virtual card with this number — international format, e.g. +14155550123." error={phoneError}>
+          <Field label="Cardholder mobile number" hint="Vibed registers the virtual card with this number; international format, e.g. +14155550123." error={phoneError}>
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+14155550123" inputMode="tel" autoComplete="tel" />
           </Field>
         ) : null}
@@ -120,13 +120,13 @@ export function CreateCardModal({ open, onClose, onCreated }: CreateCardModalPro
             <Input type="number" min="1" step="0.01" inputMode="decimal" value={maxSpend} onChange={(e) => setMaxSpend(e.target.value)} placeholder="25" />
           </Field>
         </div>
-        <Field label="Purpose" hint="Optional — why this virtual card exists.">
+        <Field label="Purpose" hint="Optional: why this virtual card exists.">
           <TextArea value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={200} rows={2} compact placeholder="Monthly LLM API budget" />
         </Field>
         <InlineNotice tone="muted">
           {type === 'standard'
             ? 'Standard virtual cards need their first top-up of at least $10 and switch on a few minutes later.'
-            : 'Online-only virtual cards need no phone, switch on right away and top up from $5 — they can’t be added to Apple Pay / Google Pay.'}{' '}
+            : 'Online-only virtual cards need no phone, switch on right away and top up from $5; they can’t be added to Apple Pay / Google Pay.'}{' '}
           Vibed charges the card issuance fee to your API balance.
         </InlineNotice>
         {error ? <InlineNotice tone="rose">{error}</InlineNotice> : null}

@@ -1,7 +1,7 @@
 'use client';
 
 import { ExternalLink, Fingerprint, Smartphone } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 
 import { GradientButton } from '@/components/ui/Button';
@@ -23,19 +23,26 @@ export function WalletQrModal({ open, onClose, cardId }: { open: boolean; onClos
   const [data, setData] = useState<WalletCodeResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Pointer type is snapshotted at open time: a mid-modal pointer change
+  // (device switch, touch emulation) must not re-run the effect and fire a
+  // second wallet-code POST / auto-open.
+  const coarseRef = useRef(coarse);
+  coarseRef.current = coarse;
+
   useEffect(() => {
     if (!open || !cardId) {
       setData(null);
       return;
     }
+    const coarseAtOpen = coarseRef.current;
     let cancelled = false;
     setLoading(true);
     (async () => {
       try {
         const result = await request<WalletCodeResponse>(`/api/cards/${cardId}/wallet-code`, { method: 'POST' });
         if (cancelled) return;
-        if (coarse && result.wallet_link) {
-          // Phones: open the wallet directly — no QR needed.
+        if (coarseAtOpen && result.wallet_link) {
+          // Phones: open the wallet directly, no QR needed.
           window.open(result.wallet_link, '_blank', 'noopener,noreferrer');
           onClose();
           return;
@@ -51,7 +58,7 @@ export function WalletQrModal({ open, onClose, cardId }: { open: boolean; onClos
     return () => {
       cancelled = true;
     };
-  }, [open, cardId, coarse, request]);
+  }, [open, cardId, request]);
 
   return (
     <Modal
@@ -59,7 +66,7 @@ export function WalletQrModal({ open, onClose, cardId }: { open: boolean; onClos
       onClose={onClose}
       icon={<Fingerprint className="h-5 w-5" />}
       title="Add to Apple Pay / Google Pay"
-      description="Scan with your phone camera — Apple Wallet or Google Wallet opens and adds this virtual card."
+      description="Scan with your phone camera; Apple Wallet or Google Wallet opens and adds this virtual card."
       size="md"
     >
       {loading || !data ? (

@@ -29,7 +29,7 @@ const mono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Leash — AI Agent Spending Firewall",
+    default: "Leash: AI Agent Spending Firewall",
     template: "%s · Leash",
   },
   description:

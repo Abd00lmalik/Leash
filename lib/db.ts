@@ -176,6 +176,40 @@ export async function insertCard(input: InsertCardInput): Promise<VirtualCardRow
   return data as VirtualCardRow;
 }
 
+/**
+ * Race-proof upsert for card issuance. Vibed fires the card.issued webhook the
+ * moment a card exists, so the webhook handler and POST /api/cards can both
+ * try to store the same vibed_card_id. Upsert on that key: whoever lands
+ * second updates (or keeps) the row, and a 500 "duplicate key" never reaches
+ * the client. Supplied columns win; unsupplied ones keep their stored value
+ * (defaultToNull: false), so the webhook's lean row is enriched by the route's
+ * full policy instead of clobbering it.
+ */
+export async function upsertCard(input: InsertCardInput): Promise<VirtualCardRow> {
+  const { data, error } = await getSupabaseAdmin()
+    .from('virtual_cards')
+    .upsert(input, { onConflict: 'vibed_card_id', defaultToNull: false })
+    .select('*')
+    .single();
+  if (error) throw new Error(`Failed to store virtual card: ${error.message}`);
+  return data as VirtualCardRow;
+}
+
+/**
+ * Webhook-side insert: never throws on the race above (the POST route may have
+ * already stored the full-policy row). Returns null when the row already
+ * exists so the caller can re-select it.
+ */
+export async function insertCardIfAbsent(input: InsertCardInput): Promise<VirtualCardRow | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from('virtual_cards')
+    .upsert(input, { onConflict: 'vibed_card_id', ignoreDuplicates: true, defaultToNull: false })
+    .select('*')
+    .maybeSingle();
+  if (error) throw new Error(`Failed to store virtual card: ${error.message}`);
+  return (data as VirtualCardRow | null) ?? null;
+}
+
 /** Patch specific columns on a stored card row (returns the updated row). */
 export async function updateCardRow(cardId: string, patch: Partial<VirtualCardRow>): Promise<VirtualCardRow> {
   const { data, error } = await getSupabaseAdmin()
@@ -346,7 +380,7 @@ export async function logAgentRequest(input: AgentRequestInput): Promise<AgentRe
 
 /**
  * Replay guard, stage 1: has this key already been recorded?
- * (SELECT-only — checking must never mark the event as handled.)
+ * (SELECT-only, checking must never mark the event as handled.)
  */
 export async function hasIdempotencyKey(key: string): Promise<boolean> {
   const { data } = await getSupabaseAdmin()

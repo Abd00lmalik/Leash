@@ -5,7 +5,7 @@ import {
   findCardByVibedId,
   findUserByPrivyId,
   hasIdempotencyKey,
-  insertCard,
+  insertCardIfAbsent,
   logCardEvent,
   recordIdempotencyKey,
   updateCardRow,
@@ -13,7 +13,7 @@ import {
 import { isSandboxKey } from '@/lib/vibed';
 
 /**
- * POST /api/webhooks/vibed — Vibed event receiver.
+ * POST /api/webhooks/vibed: Vibed event receiver.
  *
  * Security-critical, so it is deliberately strict:
  *  1. Reads the RAW request body (req.text()).
@@ -81,13 +81,16 @@ export async function POST(req: Request) {
     return apiError(400, 'INVALID_EVENT', 'Webhook payload has no event type.');
   }
 
-  // 3) Test-mode flag: explicit header wins; else payload livemode; else key type.
+  // 3) Test-mode flag: explicit header wins; a test API key means every
+  //    event is a sandbox event regardless of the payload's livemode field.
   const testHeader = req.headers.get('x-vibed-test');
   const isTest = testHeader !== null
     ? testHeader === 'true'
-    : event.livemode === undefined
-      ? isSandboxKey()
-      : event.livemode === false;
+    : isSandboxKey()
+      ? true
+      : event.livemode === undefined
+        ? false
+        : event.livemode === false;
 
   const eventId = str(event.id) ?? `${event.type}:${str(event.created_at) ?? 'unknown'}`;
   const idempotencyKey = `vibed-event:${eventId}`;
@@ -96,7 +99,7 @@ export async function POST(req: Request) {
   const clientRef = str(data.client_ref);
 
   try {
-    // 4) Replay guard — Vibed resends the same event id with backoff.
+    // 4) Replay guard, Vibed resends the same event id with backoff.
     //    Check first; the key is only marked as handled AFTER successful
     //    processing, so an internal failure makes Vibed redeliver the event.
     if (await hasIdempotencyKey(idempotencyKey)) {
@@ -106,10 +109,13 @@ export async function POST(req: Request) {
     // Resolve the local card row (the FK for card_events).
     let card = vibedCardId ? await findCardByVibedId(vibedCardId) : null;
     if (!card && vibedCardId && clientRef && event.type === 'card.issued') {
-      // Card created through the 202 processing path (row not stored yet).
+      // 202 processing path (row not stored yet), or the issuance race, where
+      // POST /api/cards is storing the full-policy row at the same moment.
+      // insertIfAbsent never fights the unique constraint: if the route wins,
+      // its row (with the firewall policy) is kept untouched.
       const owner = await findUserByPrivyId(clientRef);
       if (owner) {
-        card = await insertCard({
+        card = await insertCardIfAbsent({
           user_id: owner.id,
           vibed_card_id: vibedCardId,
           client_ref: clientRef,
@@ -117,6 +123,7 @@ export async function POST(req: Request) {
           activation_pending: true,
           balance_usd: 0,
         });
+        if (!card) card = await findCardByVibedId(vibedCardId);
       }
     }
 

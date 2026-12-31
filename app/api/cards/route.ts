@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 import { authenticate } from '@/lib/auth';
 import { apiError, errorResponse, parseBody } from '@/lib/api';
-import { ensureUser, insertCard, listCardsForUser, logCardEvent, recordIdempotencyKey } from '@/lib/db';
+import { ensureUser, upsertCard, listCardsForUser, logCardEvent, recordIdempotencyKey } from '@/lib/db';
 import { createCardSchema, type CreateCardBody } from '@/lib/schemas';
 import { createCard, isSandboxKey } from '@/lib/vibed';
 
-/** GET /api/cards — every virtual card owned by the authenticated user. */
+/** GET /api/cards: every virtual card owned by the authenticated user. */
 export async function GET(req: Request) {
   try {
     const auth = await authenticate(req);
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
 }
 
 /**
- * POST /api/cards — issue a new disposable virtual card via Vibed POST /cards.
+ * POST /api/cards: issue a new disposable virtual card via Vibed POST /cards.
  * The user's privy_user_id is the Vibed client_ref. Stores the card with its
  * firewall policy (allowed_merchant / max_spend_usd / purpose) and logs
  * card.issued. Requires `phone` for standard cards (Vibed rule).
@@ -57,7 +57,11 @@ export async function POST(req: Request) {
     // 201 → the card exists (status 'active', can be topped up).
     // 202 → issuance still processing; card.issued webhook completes the record.
     if (data.card?.id) {
-      const card = await insertCard({
+      // Upsert (not insert): the card.issued webhook can land here first with a
+      // lean row, and the unique constraint on vibed_card_id would 500. The
+      // upsert always stamps the full policy (label / allowed_merchant / cap /
+      // purpose) onto whichever row exists.
+      const card = await upsertCard({
         user_id: user.id,
         vibed_card_id: data.card.id,
         client_ref: auth.privyUserId,

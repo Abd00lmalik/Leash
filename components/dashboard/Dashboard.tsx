@@ -7,8 +7,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CardDeck3D } from '@/components/cards/CardDeck3D';
 import { ActivityFeed } from '@/components/dashboard/ActivityFeed';
 import { CardControls } from '@/components/dashboard/CardControls';
+import { ConnectAgentDrawer } from '@/components/dashboard/ConnectAgentDrawer';
+import { ConsoleAmbientLazy } from '@/components/dashboard/ConsoleAmbientLazy';
 import { CreateCardModal } from '@/components/dashboard/CreateCardModal';
 import { KpiStrip } from '@/components/dashboard/KpiStrip';
+import { OnboardingBanner } from '@/components/dashboard/OnboardingBanner';
 import { SandboxPanel } from '@/components/dashboard/SandboxPanel';
 import { TopupDrawer } from '@/components/dashboard/TopupDrawer';
 import { WalletQrModal } from '@/components/dashboard/WalletQrModal';
@@ -42,7 +45,7 @@ export function Dashboard() {
   const activeCard = detailQ.data?.card ?? listCard;
   const cards = useMemo(() => list.map((c) => (c.id === activeCard?.id && activeCard ? activeCard : c)), [list, activeCard]);
 
-  // Reveal state lives in memory only — never localStorage.
+  // Reveal state lives in memory only, never localStorage.
   const [flipped, setFlipped] = useState(false);
   const [reveal, setReveal] = useState<RevealDetails | null>(null);
   const [revealLoading, setRevealLoading] = useState(false);
@@ -50,6 +53,7 @@ export function Dashboard() {
   const [createOpen, setCreateOpen] = useState(false);
   const [topupOpen, setTopupOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
   const [sandboxCardId, setSandboxCardId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -104,21 +108,29 @@ export function Dashboard() {
       <MobileHeader user={user} onLogout={() => void logout()} />
       <BottomNav active={activeSection} onCreateCard={openCreate} />
 
-      <main className="mx-auto max-w-7xl px-4 pb-32 pt-24 md:px-6 md:pb-16 md:pt-24">
+      <main className="mx-auto max-w-7xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] pt-24 md:px-6 md:pb-16 md:pt-24">
+        {/* pb: the floating mobile bottom nav (plus safe-area) never overlaps the
+            last content or the "+ Get your card" empty state; desktop keeps a
+            generous 4rem. */}
         <section id="overview" className="scroll-mt-28">
           {cardsQ.error && !cardsQ.data ? (
             <InlineNotice tone="rose" className="mb-4">
-              <strong className="font-semibold text-rose-100">{cardsQ.error.code}</strong> — {cardsQ.error.message}
+              <strong className="font-semibold text-rose-100">{cardsQ.error.code}</strong>, {cardsQ.error.message}
               <button type="button" onClick={() => void refreshAll()} className="ml-2 underline underline-offset-4 hover:text-rose-50">
                 Retry
               </button>
             </InlineNotice>
           ) : null}
-          <KpiStrip cards={cards} counts={eventsQ.data?.counts ?? null} />
+          <OnboardingBanner cards={cards} counts={eventsQ.data?.counts ?? null} onConnect={() => setConnectOpen(true)} />
+          <div className="mt-4">
+            <KpiStrip cards={cards} counts={eventsQ.data?.counts ?? null} />
+          </div>
         </section>
 
-        <section id="cards" className="mt-8 grid scroll-mt-28 gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-          <div className="min-w-0">
+        <section id="cards" className="relative mt-8 grid scroll-mt-28 gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+          {/* 30/10: ambient WebGL guard rings behind the deck (CSS fallback inside). */}
+          <ConsoleAmbientLazy />
+          <div className="relative z-10 min-w-0">
             <div className="mb-5 flex items-end justify-between gap-3">
               <div>
                 <p className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-mint-400">Your virtual cards</p>
@@ -148,7 +160,7 @@ export function Dashboard() {
               Swipe or tap a card to bring it forward · hover for glare
             </p>
           </div>
-          <div className="min-w-0">
+          <div className="relative z-10 min-w-0">
             {activeCard ? (
               <CardControls
                 card={activeCard}
@@ -199,6 +211,7 @@ export function Dashboard() {
       />
       <TopupDrawer open={topupOpen} onClose={() => setTopupOpen(false)} card={activeCard} onDone={() => void refreshAll()} />
       <WalletQrModal open={walletOpen} onClose={() => setWalletOpen(false)} cardId={activeCard?.id ?? null} />
+      <ConnectAgentDrawer open={connectOpen} onClose={() => setConnectOpen(false)} />
     </>
   );
 }

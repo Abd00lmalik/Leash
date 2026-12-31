@@ -143,7 +143,7 @@ export function MobileHeader({ user, onLogout }: Pick<NavProps, 'user' | 'onLogo
   );
 }
 
-/** Mobile: fixed bottom tab bar — Cards, Sandbox, Activity + highlighted New Card. */
+/** Mobile: fixed bottom tab bar, Cards, Sandbox, Activity + highlighted New Card. */
 export function BottomNav({ active, onCreateCard }: { active: string; onCreateCard: () => void }) {
   const reduce = useReducedMotion();
   return (

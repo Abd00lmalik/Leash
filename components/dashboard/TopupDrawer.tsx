@@ -42,7 +42,7 @@ export function TopupDrawer({ open, onClose, card, onDone }: { open: boolean; on
       pushToast({
         title: processing ? 'Top-up processing' : 'Top-up completed',
         message: processing
-          ? `${formatUsd(parsed, { precise: true })} is on its way — the topup.completed webhook confirms it in a few minutes.`
+          ? `${formatUsd(parsed, { precise: true })} is on its way; the topup.completed webhook confirms it in a few minutes.`
           : `${formatUsd(parsed, { precise: true })} added to your virtual card.`,
         variant: processing ? 'pending' : 'success',
       });
