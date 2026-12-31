@@ -28,15 +28,15 @@ export function KpiTile({ icon, label, value, sub, tone = 'mint', format = forma
   } as const;
   return (
     <StaggerItem>
-      <div className="glass-panel glass-panel-hover relative overflow-hidden rounded-3xl p-4 sm:p-5">
+      <div className="glass-panel glass-panel-hover relative min-w-0 overflow-hidden rounded-3xl p-4 sm:p-5">
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: glows[tone] }} />
-        <div className="relative">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-fog-400 sm:text-[11px] sm:tracking-[0.16em]">{label}</p>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="font-display text-[22px] font-semibold tracking-[-0.025em] tabular-nums text-fog-100 sm:text-3xl">
+        <div className="relative min-w-0">
+          <p className="font-mono text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-fog-400 sm:text-[11px] sm:tracking-[0.16em]">{label}</p>
+          <div className="mt-2 flex min-w-0 items-center justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 font-display text-[19px] font-semibold tracking-[-0.025em] tabular-nums text-fog-100 sm:text-3xl">
               <CountUpNumber value={value} format={format} />
             </p>
-            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ring-1 ring-white/10 sm:h-11 sm:w-11 sm:rounded-2xl ${tones[tone]}`}>
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ring-1 ring-white/10 sm:h-11 sm:w-11 sm:rounded-2xl ${tones[tone]}`}>
               {icon}
             </span>
           </div>

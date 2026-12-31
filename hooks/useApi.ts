@@ -136,6 +136,30 @@ export interface QueryOptions {
   quiet?: boolean;
 }
 
+/**
+ * A 401 burst (several queries failing in the same instant) must surface as ONE
+ * "Session expired" toast and ONE re-login attempt, not one per request. Both
+ * are throttled module-wide with a cooldown window.
+ */
+const SESSION_EXPIRED_COOLDOWN_MS = 10_000;
+let lastSessionExpiredToastAt = 0;
+let reloginTimer: number | null = null;
+
+function pushSessionExpiredToastOnce() {
+  const now = Date.now();
+  if (now - lastSessionExpiredToastAt < SESSION_EXPIRED_COOLDOWN_MS) return;
+  lastSessionExpiredToastAt = now;
+  pushToast({ title: 'Session expired', message: 'Sign in again to keep using your Firewall Console.', variant: 'error' });
+}
+
+function scheduleReloginOnce(login: () => void) {
+  if (reloginTimer != null) return;
+  reloginTimer = window.setTimeout(() => {
+    reloginTimer = null;
+    login();
+  }, 400);
+}
+
 export function useApi() {
   const { getAccessToken, status, login, provider } = useAuth();
   const loginRef = useRef(login);
@@ -154,9 +178,9 @@ export function useApi() {
         return await apiRequest<T>(path, { ...opts, token });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
-          // Privy session expired: prompt to sign in again.
-          pushToast({ title: 'Session expired', message: 'Sign in again to keep using your Firewall Console.', variant: 'error' });
-          if (provider === 'privy') window.setTimeout(() => loginRef.current(), 400);
+          // Privy session expired: one toast + one re-login for the whole burst.
+          pushSessionExpiredToastOnce();
+          if (provider === 'privy') scheduleReloginOnce(() => loginRef.current());
         }
         throw err;
       }
