@@ -180,7 +180,10 @@ export async function getCardForUser(
     // Mode guard: when supplied, the card must belong to the caller's mode.
     // A live request can never see or manage a sandbox card (and vice versa).
     if (withMode) query = query.eq('is_test', isTest ?? true);
-    const { data } = await query.maybeSingle();
+    const { data, error } = await query.maybeSingle();
+    // Surface schema errors (e.g. is_test missing pre-migration 002) so the
+    // withModeColumn fallback can retry; a missing row stays a plain null.
+    if (error) throw new Error(error.message);
     return (data as VirtualCardRow | null) ?? null;
   });
 }
