@@ -20,7 +20,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 # Leash — project rules for agents
 
-**Leash is an AI Agent Spending Firewall on Vibed white-label virtual cards** (hackathon build). Backend-first phase is complete; the dashboard UI is the next phase.
+**Leash is an AI Agent Spending Firewall on Vibed white-label virtual cards** (hackathon build). The backend and the dashboard UI (landing `/` + Firewall Console `/dashboard` in `components/`) are complete; remaining work is hardening, polish and new features — never remove an existing route, security check or console feature.
 
 ## Ground rules
 
