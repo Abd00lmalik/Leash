@@ -1,7 +1,7 @@
 'use client';
 
 import { motion, useReducedMotion } from 'framer-motion';
-import { CreditCard, KeyRound, ShieldCheck } from 'lucide-react';
+import { CreditCard, KeyRound, Network, ShieldCheck, Webhook } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { Reveal } from '@/components/ui/Glass';
@@ -81,8 +81,30 @@ function MiniFeed() {
 const STEPS: Step[] = [
   {
     n: '01',
-    title: 'Issue Disposable Virtual Card',
-    desc: 'One exact-amount virtual card per request, locked to a single merchant and a hard spend cap, funded from your Vibed API balance.',
+    title: 'Pick Your Network (Sandbox or Live)',
+    desc: 'Start in Sandbox with fake funds to test your AI agent safely, then switch to Live when you are ready for real virtual cards. Testnet safety, mainnet money.',
+    icon: <Network className="h-5 w-5" />,
+    visual: (
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between rounded-lg border border-mint-500/30 bg-mint-500/10 px-2.5 py-1.5 text-[11px]">
+          <span className="font-mono text-fog-100">mode: sandbox · testnet</span>
+          <span className="font-display text-xs font-bold text-mint-300">$1,000 fake</span>
+        </div>
+        <div className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px]">
+          <span className="font-mono text-fog-100">mode: live · mainnet</span>
+          <span className="font-display text-xs font-bold text-amber-300">real USDC</span>
+        </div>
+        <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px]">
+          <span className="font-mono text-fog-100">is_test filtering</span>
+          <span className="font-display text-xs font-bold text-fog-300">never mixed</span>
+        </div>
+      </div>
+    ),
+  },
+  {
+    n: '02',
+    title: 'Issue & Lock a Virtual Card',
+    desc: 'Create a disposable virtual card locked to one merchant and a hard USD spend cap. Sandbox cards draw fake funds; Live cards are paid at your own hosted USDC checkout.',
     icon: <CreditCard className="h-5 w-5" />,
     visual: (
       <div className="relative aspect-[1.586] w-full max-w-[260px]">
@@ -91,9 +113,9 @@ const STEPS: Step[] = [
     ),
   },
   {
-    n: '02',
-    title: 'Screen with Firewall',
-    desc: 'Deterministic rules veto lookalike domains, prompt injection and over-cap amounts before a dollar leaves. The LLM can only escalate.',
+    n: '03',
+    title: 'Screen Every Purchase First',
+    desc: 'Every agent charge hits Leash&rsquo;s deterministic firewall before Vibed approves or declines it: lookalikes, prompt injection and over-cap amounts are vetoed on the spot.',
     icon: <ShieldCheck className="h-5 w-5" />,
     visual: (
       <>
@@ -103,11 +125,19 @@ const STEPS: Step[] = [
     ),
   },
   {
-    n: '03',
-    title: 'Live Webhook Veto / 3DS OTP',
-    desc: 'Vibed webhooks stream every charge, veto and 3-D Secure code into your audit feed in real time.',
-    icon: <KeyRound className="h-5 w-5" />,
-    visual: <MiniFeed />,
+    n: '04',
+    title: 'Monitor Live Webhooks & 3DS OTP',
+    desc: 'Real-time HMAC-verified events and one-click verification codes, cleanly separated per mode in the audit trail.',
+    icon: <Webhook className="h-5 w-5" />,
+    visual: (
+      <>
+        <MiniFeed />
+        <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px]">
+          <span className="truncate font-mono text-fog-100">card.otp · payment_3ds</span>
+          <KeyRound className="h-3 w-3 text-amber-300" />
+        </div>
+      </>
+    ),
   },
 ];
 
@@ -126,10 +156,10 @@ export function HowItWorks() {
     <section id="how-it-works" className="scroll-mt-28">
       <Reveal>
         <p className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-mint-400">How it works</p>
-        <h2 className="font-display text-3xl font-semibold tracking-[-0.025em] text-fog-100 sm:text-4xl">Three moves. Zero surprises.</h2>
+        <h2 className="font-display text-3xl font-semibold tracking-[-0.025em] text-fog-100 sm:text-4xl">Four moves. Zero surprises.</h2>
       </Reveal>
       <Reveal delay={0.1} className="-mx-4 mt-8 px-4 sm:mx-0 sm:px-0">
-        <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 sm:grid sm:grid-cols-3 sm:overflow-visible">
+        <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 lg:grid lg:grid-cols-4 sm:grid sm:grid-cols-2 sm:overflow-visible">
           {STEPS.map((step, i) => {
             const isActive = active === i;
             return (

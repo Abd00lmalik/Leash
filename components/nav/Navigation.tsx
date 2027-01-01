@@ -1,9 +1,10 @@
 'use client';
 
 import { motion, useReducedMotion } from 'framer-motion';
-import { Activity, CreditCard, FlaskConical, LogOut, Plus } from 'lucide-react';
+import { Activity, FlaskConical, Gauge, LogOut, Plug, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import { LeashLogo, LeashMark } from '@/components/LeashLogo';
 import { ModeToggle } from '@/components/ui/ModeToggle';
@@ -11,61 +12,12 @@ import { GradientButton } from '@/components/ui/Button';
 import type { AuthUserInfo } from '@/hooks/useAuth';
 import { truncateAddress } from '@/hooks/useAuth';
 
-export type SectionId = 'overview' | 'cards' | 'sandbox' | 'activity';
-
-export const DASHBOARD_SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
-  { id: 'cards', label: 'Cards', icon: <CreditCard className="h-[18px] w-[18px]" /> },
-  { id: 'sandbox', label: 'Sandbox', icon: <FlaskConical className="h-[18px] w-[18px]" /> },
-  { id: 'activity', label: 'Activity', icon: <Activity className="h-[18px] w-[18px]" /> },
+/** Console routes: every nav item is its own focused page. */
+export const CONSOLE_ROUTES: { href: string; label: string; icon: ReactNode; short: string }[] = [
+  { href: '/dashboard', label: 'Overview', short: 'Home', icon: <Gauge className="h-[18px] w-[18px]" /> },
+  { href: '/sandbox', label: 'Try to Trick', short: 'Sandbox', icon: <FlaskConical className="h-[18px] w-[18px]" /> },
+  { href: '/activity', label: 'Activity', short: 'Activity', icon: <Activity className="h-[18px] w-[18px]" /> },
 ];
-
-export const DESKTOP_LINKS: { id: SectionId; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'cards', label: 'Cards' },
-  { id: 'sandbox', label: 'Try to Trick' },
-  { id: 'activity', label: 'Activity' },
-];
-
-export function scrollToSection(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-}
-
-/** Scroll-spy over the dashboard sections for the mobile tab indicator. */
-export function useActiveSection(ids: string[]): string {
-  const [active, setActive] = useState(ids[0] ?? '');
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const visible = new Map<string, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) visible.set(entry.target.id, entry.intersectionRatio);
-          else visible.delete(entry.target.id);
-        }
-        let best: string | null = null;
-        let bestRatio = 0;
-        for (const id of ids) {
-          const ratio = visible.get(id) ?? 0;
-          if (ratio > bestRatio) {
-            best = id;
-            bestRatio = ratio;
-          }
-        }
-        if (best) setActive(best);
-      },
-      { rootMargin: '-20% 0px -55% 0px', threshold: [0, 0.15, 0.4, 0.75] },
-    );
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
-  }, [ids.join('|')]);
-  return active;
-}
 
 export function UserChip({ user, onLogout }: { user: AuthUserInfo | null; onLogout: () => void }) {
   const label = user?.email ?? (user?.walletAddress ? truncateAddress(user.walletAddress) : null);
@@ -91,14 +43,35 @@ export function UserChip({ user, onLogout }: { user: AuthUserInfo | null; onLogo
   );
 }
 
+/** Shared pill trigger for the Connect Agent drawer (nav level, all pages). */
+export function ConnectTrigger({ onConnect, compact = false }: { onConnect: () => void; compact?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onConnect}
+      title="How an external AI agent uses Leash"
+      className={`inline-flex items-center gap-1.5 rounded-full border border-mint-500/30 bg-gradient-to-r from-mint-500/15 to-cyan-500/10 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-mint-200 transition hover:border-mint-500/60 hover:shadow-[0_0_18px_rgba(16,185,129,0.25)] ${
+        compact ? 'p-2' : 'px-3 py-2'
+      }`}
+    >
+      <Plug className={compact ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5'} />
+      {compact ? null : <span className="hidden sm:inline">Connect agent</span>}
+      {compact ? <span className="sm:hidden">Connect</span> : null}
+    </button>
+  );
+}
+
 interface NavProps {
   user: AuthUserInfo | null;
   onLogout: () => void;
   onCreateCard: () => void;
+  onConnect: () => void;
 }
 
-/** Desktop (md+): translucent glass top bar. */
-export function DesktopNav({ user, onLogout, onCreateCard }: NavProps) {
+/** Desktop (md+): translucent glass top bar with route links + mode + connect. */
+export function DesktopNav({ user, onLogout, onCreateCard, onConnect }: NavProps) {
+  const pathname = usePathname();
+  const reduce = useReducedMotion();
   return (
     <header className="fixed inset-x-0 top-0 z-40 hidden md:block">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-obsidian-950 via-obsidian-950/70 to-transparent" />
@@ -108,18 +81,29 @@ export function DesktopNav({ user, onLogout, onCreateCard }: NavProps) {
             <LeashLogo size={26} withSandbox />
           </Link>
           <div className="flex items-center gap-1">
-            {DESKTOP_LINKS.map((link) => (
-              <button
-                key={link.id}
-                type="button"
-                onClick={() => scrollToSection(link.id)}
-                className="rounded-xl px-3.5 py-2 text-sm font-medium text-fog-300 transition hover:bg-white/[0.06] hover:text-fog-100"
-              >
-                {link.label}
-              </button>
-            ))}
+            {CONSOLE_ROUTES.map((route) => {
+              const isActive = pathname === route.href;
+              return (
+                <Link
+                  key={route.href}
+                  href={route.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className="relative rounded-xl px-3.5 py-2 text-sm font-medium transition"
+                >
+                  {isActive ? (
+                    <motion.span
+                      layoutId={reduce ? undefined : 'desktop-nav-indicator'}
+                      className="absolute inset-0 rounded-xl bg-gradient-to-br from-mint-500/20 to-cyan-500/10 ring-1 ring-mint-500/35 shadow-[0_0_18px_rgba(16,185,129,0.18)]"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    />
+                  ) : null}
+                  <span className={`relative ${isActive ? 'text-mint-100' : 'text-fog-300 hover:text-fog-100'}`}>{route.label}</span>
+                </Link>
+              );
+            })}
           </div>
           <div className="flex items-center gap-3">
+            <ConnectTrigger onConnect={onConnect} />
             <ModeToggle />
             <UserChip user={user} onLogout={onLogout} />
             <GradientButton size="sm" icon={<Plus className="h-4 w-4" />} onClick={onCreateCard}>
@@ -132,14 +116,15 @@ export function DesktopNav({ user, onLogout, onCreateCard }: NavProps) {
   );
 }
 
-/** Mobile (<md): compact top header with logo + SANDBOX + user. */
-export function MobileHeader({ user, onLogout }: Pick<NavProps, 'user' | 'onLogout'>) {
+/** Mobile (<md): compact top header with logo + mode + connect + user. */
+export function MobileHeader({ user, onLogout, onConnect }: Pick<NavProps, 'user' | 'onLogout' | 'onConnect'>) {
   return (
     <header className="fixed inset-x-0 top-0 z-40 md:hidden">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-obsidian-950 via-obsidian-950/70 to-transparent" />
       <div className="glass-panel mx-3 mt-3 flex items-center justify-between rounded-2xl px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <LeashLogo size={24} withSandbox />
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <ConnectTrigger onConnect={onConnect} compact />
           <ModeToggle />
           <UserChip user={user} onLogout={onLogout} />
         </div>
@@ -148,22 +133,19 @@ export function MobileHeader({ user, onLogout }: Pick<NavProps, 'user' | 'onLogo
   );
 }
 
-/** Mobile: fixed bottom tab bar, Cards, Sandbox, Activity + highlighted New Card. */
-export function BottomNav({ active, onCreateCard }: { active: string; onCreateCard: () => void }) {
+/** Mobile: fixed bottom route bar + gradient New Card button. */
+export function BottomNav({ onCreateCard }: { onCreateCard: () => void }) {
+  const pathname = usePathname();
   const reduce = useReducedMotion();
   return (
-    <nav
-      aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 md:hidden"
-    >
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 md:hidden">
       <div className="bottom-nav mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-around rounded-3xl px-2 py-2">
-        {DASHBOARD_SECTIONS.map((section) => {
-          const isActive = active === section.id;
+        {CONSOLE_ROUTES.map((route) => {
+          const isActive = pathname === route.href;
           return (
-            <button
-              key={section.id}
-              type="button"
-              onClick={() => scrollToSection(section.id)}
+            <Link
+              key={route.href}
+              href={route.href}
               aria-current={isActive ? 'page' : undefined}
               className="relative flex flex-col items-center gap-1 rounded-2xl px-4 py-1.5"
             >
@@ -174,9 +156,9 @@ export function BottomNav({ active, onCreateCard }: { active: string; onCreateCa
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                 />
               ) : null}
-              <span className={isActive ? 'text-mint-300' : 'text-fog-400'}>{section.icon}</span>
-              <span className={`text-[10px] font-semibold ${isActive ? 'text-mint-200' : 'text-fog-400'}`}>{section.label}</span>
-            </button>
+              <span className={`relative ${isActive ? 'text-mint-300' : 'text-fog-400'}`}>{route.icon}</span>
+              <span className={`relative text-[10px] font-semibold ${isActive ? 'text-mint-200' : 'text-fog-400'}`}>{route.short}</span>
+            </Link>
           );
         })}
         <button

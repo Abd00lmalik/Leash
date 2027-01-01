@@ -583,7 +583,9 @@ body {
   .foil::after,
   .shock-ring,
   .attack-badge,
-  .attack-flash {
+  .attack-flash,
+  .lab-bg::before,
+  .lab-rings span {
     animation: none !important;
   }
   .foil::after {
@@ -762,4 +764,71 @@ body {
     radial-gradient(ellipse 55% 65% at 30% 20%, rgba(16, 185, 129, 0.09), transparent 65%),
     radial-gradient(ellipse 50% 60% at 75% 80%, rgba(6, 182, 212, 0.08), transparent 65%),
     radial-gradient(ellipse 40% 50% at 55% 45%, rgba(99, 102, 241, 0.06), transparent 70%);
+}
+
+/* ---------- /sandbox: adversarial lab vibe (animated cyber grid) ---------- */
+.lab-bg {
+  position: relative;
+}
+.lab-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(16, 185, 129, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16, 185, 129, 0.05) 1px, transparent 1px);
+  background-size: 34px 34px;
+  animation: lab-grid-drift 14s linear infinite;
+  mask-image: radial-gradient(ellipse 75% 60% at 50% 0%, rgba(0, 0, 0, 0.9), transparent 75%);
+}
+@keyframes lab-grid-drift {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 34px 34px, 34px 34px;
+  }
+}
+/* Monitor idle rings: three pulsing emerald guard rings. */
+.lab-rings {
+  position: relative;
+  height: 148px;
+  width: 148px;
+}
+.lab-rings span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.18) inset;
+  animation: lab-ring-pulse 2.6s ease-in-out infinite;
+}
+.lab-rings span:nth-child(2) {
+  inset: 18px;
+  border-color: rgba(6, 182, 212, 0.4);
+  animation-delay: 0.35s;
+}
+.lab-rings span:nth-child(3) {
+  inset: 36px;
+  border-color: rgba(99, 102, 241, 0.4);
+  animation-delay: 0.7s;
+}
+@keyframes lab-ring-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
+/* ---------- /activity: telemetry console tint (indigo-slate) ---------- */
+.telemetry-bg {
+  background:
+    radial-gradient(ellipse 45% 55% at 18% 12%, rgba(99, 102, 241, 0.09), transparent 65%),
+    radial-gradient(ellipse 40% 50% at 85% 85%, rgba(6, 182, 212, 0.07), transparent 65%);
 }

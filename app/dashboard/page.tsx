@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
-import { Dashboard } from "@/components/dashboard/Dashboard";
+import { CommandCenter } from "@/components/dashboard/CommandCenter";
 
 export const metadata: Metadata = {
-  title: "Firewall Console",
-  description: "Your virtual cards, firewall sandbox and live Vibed webhook activity.",
+  title: "Command Center",
+  description: "Your virtual cards, KPIs and firewall controls in one calm executive view.",
 };
 
 export default function DashboardPage() {
-  return <Dashboard />;
+  return <CommandCenter />;
 }

@@ -13,6 +13,7 @@ import { Splash } from '@/components/ui/Loading';
 import { AttackPreview } from '@/components/landing/AttackPreview';
 import { HeroScene3DLazy } from '@/components/landing/HeroScene3DLazy';
 import { HowItWorks } from '@/components/landing/HowItWorks';
+import { ModeShowcase } from '@/components/landing/ModeShowcase';
 import { useAuth } from '@/hooks/useAuth';
 
 export function LandingPage() {
@@ -112,6 +113,8 @@ export function LandingPage() {
             </p>
           </motion.div>
         </section>
+
+        <ModeShowcase />
 
         {/* Live preview */}
         <section className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">

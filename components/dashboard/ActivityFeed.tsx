@@ -7,6 +7,8 @@ import {
   CreditCard,
   KeyRound,
   RefreshCw,
+  ChevronDown,
+  Search,
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
@@ -17,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import { SandboxPill } from '@/components/ui/Pill';
+import { LivePill, SandboxPill } from '@/components/ui/Pill';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { GlassPanel } from '@/components/ui/Glass';
 import { EVENT_LABELS, formatUsd, relativeTime } from '@/lib/format';
@@ -111,14 +113,38 @@ export function ActivityFeed({
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [showAll, setShowAll] = useState(false);
+  const [search, setSearch] = useState('');
+  const [expanded, setExpanded] = useState<string | null>(null);
   const reduce = useReducedMotion();
 
   useEffect(() => {
     setShowAll(false);
-  }, [filter]);
+  }, [filter, search]);
 
   const cardLabel = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
-  const filtered = useMemo(() => events.filter((e) => matches(filter, e)), [events, filter]);
+  const needle = search.trim().toLowerCase();
+  const filtered = useMemo(
+    () =>
+      events
+        .filter((e) => matches(filter, e))
+        .filter((e) => {
+          if (!needle) return true;
+          const label = EVENT_LABELS[e.event_type] ?? e.event_type;
+          const card = e.card_id ? cardLabel.get(e.card_id) : undefined;
+          const haystack = [
+            label,
+            e.event_type,
+            e.merchant ?? '',
+            e.status ?? '',
+            card?.label ?? '',
+            e.vibed_card_id ?? '',
+          ]
+            .join(' ')
+            .toLowerCase();
+          return haystack.includes(needle);
+        }),
+    [events, filter, needle, cardLabel],
+  );
   const visible = showAll ? filtered : filtered.slice(0, limit);
 
   const summary = useMemo(
@@ -146,6 +172,24 @@ export function ActivityFeed({
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
         </button>
+      </div>
+
+      <div className="mt-4 flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fog-500" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search events, merchants, cards…"
+            aria-label="Search audit events"
+            className="w-full rounded-xl border border-white/10 bg-obsidian-950/60 py-2 pl-9 pr-3 font-mono text-xs text-fog-100 outline-none transition placeholder:text-fog-600 focus:border-mint-500/50 focus:ring-1 focus:ring-mint-500/30"
+          />
+        </div>
+        <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-fog-500">
+          <span className="pill-pulse inline-block h-2 w-2 rounded-full bg-gradient-to-br from-mint-400 to-cyan-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+          live
+        </span>
       </div>
 
       <LayoutGroup id="activity-filters">
@@ -198,35 +242,64 @@ export function ActivityFeed({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -10 }}
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  className="glass-panel-hover flex items-start gap-3 rounded-xl border border-white/5 bg-white/[0.03] p-3 transition"
+                  className={`rounded-xl border transition ${
+                    expanded === event.id ? 'border-mint-500/30 bg-white/[0.05]' : 'glass-panel-hover border-white/5 bg-white/[0.03]'
+                  }`}
                 >
-                  <EventIcon type={event.event_type} status={event.status} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <p className="text-sm font-medium text-fog-100">{label}</p>
-                      {event.is_test ? <SandboxPill /> : null}
-                      {event.status ? <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fog-500">{event.status}</span> : null}
-                    </div>
-                    <p className="mt-0.5 truncate font-mono text-xs text-fog-400">
-                      {card ? `${card.label?.trim() || 'Virtual card'} · ····${card.last4 ?? '····'}` : event.vibed_card_id ?? 'N/A'}
-                      {event.merchant ? ` · ${event.merchant}` : ''}
-                    </p>
-                    {event.event_type === 'card.otp' && event.otp_code ? (
-                      <div className="mt-2 flex items-center gap-2">
-                        <span className="font-mono text-lg font-semibold tracking-[0.2em] text-amber-200">{event.otp_code}</span>
-                        <CopyButton value={event.otp_code} label="Copy code" />
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setExpanded(expanded === event.id ? null : event.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') setExpanded(expanded === event.id ? null : event.id);
+                    }}
+                    aria-expanded={expanded === event.id}
+                    className="flex cursor-pointer items-start gap-3 p-3 outline-none"
+                  >
+                    <EventIcon type={event.event_type} status={event.status} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="text-sm font-medium text-fog-100">{label}</p>
+                        {event.is_test ? <SandboxPill /> : <LivePill />}
+                        {event.status ? <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fog-500">{event.status}</span> : null}
                       </div>
-                    ) : null}
-                  </div>
-                  <div className="shrink-0 text-right">
-                    {event.amount_usd != null ? (
-                      <p className={`font-mono text-sm tabular-nums ${event.amount_usd < 0 ? 'text-fog-100' : 'text-mint-300'}`}>
-                        {event.amount_usd > 0 ? '+' : ''}
-                        {formatUsd(event.amount_usd, { precise: true })}
+                      <p className="mt-0.5 truncate font-mono text-xs text-fog-400">
+                        {card ? `${card.label?.trim() || 'Virtual card'} · ····${card.last4 ?? '····'}` : event.vibed_card_id ?? 'N/A'}
+                        {event.merchant ? ` · ${event.merchant}` : ''}
                       </p>
-                    ) : null}
-                    <p className="text-[11px] text-fog-500">{relativeTime(event.created_at)}</p>
+                      {event.event_type === 'card.otp' && event.otp_code ? (
+                        <div className="mt-2 flex items-center gap-2">
+                          <span className="font-mono text-lg font-semibold tracking-[0.2em] text-amber-200">{event.otp_code}</span>
+                          <CopyButton value={event.otp_code} label="Copy code" />
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {event.amount_usd != null ? (
+                        <p className={`font-mono text-sm tabular-nums ${event.amount_usd < 0 ? 'text-fog-100' : 'text-mint-300'}`}>
+                          {event.amount_usd > 0 ? '+' : ''}
+                          {formatUsd(event.amount_usd, { precise: true })}
+                        </p>
+                      ) : null}
+                      <p className="flex items-center justify-end gap-1 text-[11px] text-fog-500">
+                        {relativeTime(event.created_at)}
+                        <ChevronDown className={`h-3 w-3 transition-transform ${expanded === event.id ? 'rotate-180 text-mint-300' : ''}`} />
+                      </p>
+                    </div>
                   </div>
+                  {expanded === event.id ? (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden border-t border-white/5"
+                    >
+                      <p className="px-3 pt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-fog-500">Raw webhook payload · HMAC-verified</p>
+                      <pre className="mx-3 my-2 max-h-56 overflow-auto rounded-lg bg-obsidian-950/80 p-3 font-mono text-[11px] leading-relaxed text-fog-300 ring-1 ring-white/5">
+                        {JSON.stringify(event.raw_payload ?? { note: 'No raw payload stored for this event.' }, null, 2)}
+                      </pre>
+                    </motion.div>
+                  ) : null}
                 </motion.li>
               );
             })}

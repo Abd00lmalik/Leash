@@ -23,14 +23,19 @@ Verdicts: `allow` (simulate the charge) / `veto` (block + audit) / `review` (nee
 
 ```
 app/api/                 API routes (see table below)
-app/page.tsx             Landing page (logged out)
-app/dashboard/page.tsx   Firewall Console (logged in)
+app/page.tsx             Landing page (logged out; dual-mode showcase)
+app/dashboard/page.tsx   Command Center (greeting, KPIs, card deck + controls)
+app/sandbox/page.tsx     Adversarial Lab (Try to Trick the Agent arena)
+app/activity/page.tsx    Audit Trail (searchable webhook telemetry console)
 app/globals.css          design tokens, glass panels, card faces, gradients
 components/
-  landing/               3D hero (Three.js, ssr:false) + CSS-3D fallback, attack preview, how-it-works
+  landing/               3D hero (Three.js, ssr:false) + CSS-3D fallback, mode showcase,
+                         attack preview, how-it-works
   cards/                 virtual-card faces, interactive tilt/flip card, fanned 3D deck
-  dashboard/             KPI strip, controls, top-up drawer, wallet QR, create modal,
-                         sandbox panel, verdict card, live activity feed
+  dashboard/             Command Center + shared console shell (nav, drawers), KPI strip,
+                         controls, top-up drawer, wallet QR, create modal, payment checkout
+  sandbox/               Adversarial Lab page (attack scenarios, custom builder, verdict monitor)
+  activity/              Audit Trail page (search, filters, raw payload drawer)
   nav/                    glass top bar (desktop) + compact header + bottom tab bar (mobile)
   ui/                    buttons, pills, toasts, modals/drawers, forms, skeletons
   PrivyProvider.tsx      Privy (email / Google / wallet + embedded wallet) or dev fallback
@@ -144,7 +149,9 @@ curl -X POST https://<host>/api/firewall/evaluate \
 ## Frontend
 
 - **Landing (`/`)**, headline "Put your AI agent's spending on a Leash.", 3D hero (`components/landing/HeroScene3D.tsx`: floating virtual-card mesh, orbital firewall rings, particles; loaded with `next/dynamic` + `ssr: false`). Devices without GPU-backed WebGL, with ≤ 2 GB RAM or with `prefers-reduced-motion` get a pure CSS-3D hero (`HeroFallback3D.tsx`). Append `?force3d=1` / `?force3d=0` to override for debugging. Below the fold: a live attack preview (`aws-cloud-billing.io → VETO 94/100` vs `openai.com → APPROVED`), a 3-step "How it works" and a CTA band.
-- **Firewall Console (`/dashboard`)**, KPI strip with count-up numbers, a fanned virtual-card deck (swipe/arrows/dots, hover tilt + glare, Y-axis flip revealing PAN/CVV with copy + Hide), per-card controls (show/hide details, top-up drawer, freeze/unfreeze, Apple Pay / Google Pay, QR modal on desktop, direct link on phones, verification codes panel), "Try to Trick the Agent" sandbox (4 scenarios + custom attack), animated verdict card with risk gauge, and a live webhook activity feed with filter pills and a SANDBOX badge on test events.
+- **Command Center (`/dashboard`)**, KPI strip with count-up numbers, a fanned virtual-card deck (swipe/arrows/dots, hover tilt + glare, Y-axis flip revealing PAN/CVV with copy + Hide), per-card controls (show/hide details, top-up drawer, freeze/unfreeze, Apple Pay / Google Pay, QR modal on desktop, direct link on phones, verification codes panel), "Try to Trick the Agent" sandbox (4 scenarios + custom attack), animated verdict card with risk gauge, and a live webhook activity feed with filter pills and a SANDBOX badge on test events.
+- **Adversarial Lab (`/sandbox`)**: the full "Try to Trick the Agent" arena: attack cards, a custom attack builder and a sticky live verdict monitor (risk gauge, triggered rules, Vibed decision). Locked with a one-click switch back to Sandbox while in Live Mode.
+- **Audit Trail (`/activity`)**: full telemetry console: filter pills, search, SANDBOX/LIVE badges per event and an expandable raw HMAC-verified payload drawer.
 - **Auth**, Privy (email, Google, wallet; embedded wallet created for users without one). Every API call sends `Authorization: Bearer <privy_access_token>`. Errors surface as toasts: `402` → "Top up your Vibed API balance to continue.", `409` → "This virtual card is not ready or not switched on yet.", `401` → sign in again.
 - **Revealed card details and `wallet_link` live in React memory only**, never `localStorage`, never Supabase; they are wiped when the card is flipped back or changed.
 - **Dev mode in the UI**, with the four `LEASH_DEV_*` / `NEXT_PUBLIC_LEASH_DEV_*` variables set (and no Privy app id), the landing shows "Continue in dev mode" and the console signs in as that dev user.

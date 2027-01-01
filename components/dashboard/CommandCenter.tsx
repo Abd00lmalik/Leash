@@ -1,36 +1,75 @@
 'use client';
 
-import { Plus } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { FlaskConical, History, Radar } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { useMode } from '@/components/ModeProvider';
 import { CardDeck3D } from '@/components/cards/CardDeck3D';
-import { ActivityFeed } from '@/components/dashboard/ActivityFeed';
 import { CardControls } from '@/components/dashboard/CardControls';
-import { ConnectAgentDrawer } from '@/components/dashboard/ConnectAgentDrawer';
 import { ConsoleAmbientLazy } from '@/components/dashboard/ConsoleAmbientLazy';
-import { CreateCardModal } from '@/components/dashboard/CreateCardModal';
-import { PaymentCheckoutModal } from '@/components/dashboard/PaymentCheckoutModal';
+import { ConsoleShell, useConsoleActions } from '@/components/dashboard/ConsoleShell';
 import { KpiStrip } from '@/components/dashboard/KpiStrip';
 import { OnboardingBanner } from '@/components/dashboard/OnboardingBanner';
-import { SandboxPanel } from '@/components/dashboard/SandboxPanel';
+import { PaymentCheckoutModal } from '@/components/dashboard/PaymentCheckoutModal';
 import { TopupDrawer } from '@/components/dashboard/TopupDrawer';
 import { WalletQrModal } from '@/components/dashboard/WalletQrModal';
-import { BottomNav, DesktopNav, MobileHeader, useActiveSection } from '@/components/nav/Navigation';
-import { GradientButton } from '@/components/ui/Button';
-import { InlineNotice, Splash } from '@/components/ui/Loading';
+import { InlineNotice } from '@/components/ui/Loading';
 import { useApi, useApiQuery, notifyApiError } from '@/hooks/useApi';
-import { useAuth } from '@/hooks/useAuth';
-import type { CardDetailResponse, CardListResponse, EventListResponse, PaymentCheckout, RevealDetails, VirtualCard } from '@/lib/types';
+import type { CardDetailResponse, CardListResponse, EventListResponse, PaymentCheckout, RevealDetails } from '@/lib/types';
+import { formatUsd } from '@/lib/format';
 
-const SECTION_IDS = ['overview', 'cards', 'sandbox', 'activity'] as const;
+/** Compact glass quick-link: deep-links into a dedicated console page. */
+function QuickLink({
+  href,
+  icon,
+  title,
+  copy,
+  tone,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  title: string;
+  copy: string;
+  tone: 'mint' | 'violet';
+}) {
+  const tones = {
+    mint: 'from-mint-500/[0.14] to-cyan-500/[0.05] border-mint-500/30 shadow-[0_0_28px_rgba(16,185,129,0.14)] group-hover:border-mint-500/55',
+    violet: 'from-indigo-500/[0.16] to-violet-500/[0.05] border-indigo-500/30 shadow-[0_0_28px_rgba(99,102,241,0.16)] group-hover:border-indigo-400/60',
+  } as const;
+  const text = {
+    mint: 'text-mint-300',
+    violet: 'text-indigo-300',
+  } as const;
+  return (
+    <Link
+      href={href}
+      className={`group relative flex items-center gap-4 overflow-hidden rounded-2xl border bg-gradient-to-br p-4 transition-all duration-300 hover:-translate-y-0.5 sm:p-5 ${tones[tone]}`}
+    >
+      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] ring-1 ring-white/10 ${text[tone]}`}>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-base font-semibold tracking-[-0.02em] text-fog-100">{title}</span>
+        <span className="mt-0.5 block truncate text-xs leading-relaxed text-fog-400">{copy}</span>
+      </span>
+      <span aria-hidden className="font-mono text-lg text-fog-500 transition-transform duration-300 group-hover:translate-x-1">
+        →
+      </span>
+    </Link>
+  );
+}
 
-/** Firewall Console: KPIs, 3D deck + controls, sandbox, live activity. */
-export function Dashboard() {
-  const { status, user, logout } = useAuth();
+/**
+ * Command Center (/dashboard): calm, executive home. Greeting + onboarding,
+ * KPIs, the 3D virtual-card deck with its controls, and quick links to the
+ * dedicated sandbox and audit pages. The simulator and the full feed live on
+ * their own routes.
+ */
+export function CommandCenter() {
   const { request } = useApi();
-  const router = useRouter();
-  const activeSection = useActiveSection([...SECTION_IDS]);
+  const { mode } = useMode();
+  const { openCreate, openConnect } = useConsoleActions();
 
   const cardsQ = useApiQuery<CardListResponse>('/api/cards', { interval: 45000 });
   const eventsQ = useApiQuery<EventListResponse>('/api/events?limit=80', { interval: 12000 });
@@ -51,16 +90,9 @@ export function Dashboard() {
   const [reveal, setReveal] = useState<RevealDetails | null>(null);
   const [revealLoading, setRevealLoading] = useState(false);
 
-  const [createOpen, setCreateOpen] = useState(false);
   const [topupOpen, setTopupOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
-  const [connectOpen, setConnectOpen] = useState(false);
   const [liveCheckout, setLiveCheckout] = useState<PaymentCheckout | null>(null);
-  const [sandboxCardId, setSandboxCardId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (status === 'unauthenticated') router.replace('/');
-  }, [status, router]);
 
   useEffect(() => {
     setFlipped(false);
@@ -99,21 +131,12 @@ export function Dashboard() {
     if (!f) setReveal(null);
   }, []);
 
-  if (status !== 'authenticated') return <Splash />;
-
-  const openCreate = () => setCreateOpen(true);
-  const sandboxCard = cards.find((c) => c.id === sandboxCardId) ?? activeCard ?? null;
+  const balance = cards.reduce((sum, c) => sum + (Number(c.balance_usd) || 0), 0);
 
   return (
-    <>
-      <DesktopNav user={user} onLogout={() => void logout()} onCreateCard={openCreate} />
-      <MobileHeader user={user} onLogout={() => void logout()} />
-      <BottomNav active={activeSection} onCreateCard={openCreate} />
-
+    <ConsoleShell>
       <main className="mx-auto max-w-7xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] pt-24 md:px-6 md:pb-16 md:pt-24">
-        {/* pb: the floating mobile bottom nav (plus safe-area) never overlaps the
-            last content or the "+ Get your card" empty state; desktop keeps a
-            generous 4rem. */}
+        {/* pb: the floating mobile bottom nav (plus safe-area) never overlaps content. */}
         <section id="overview" className="scroll-mt-28">
           {cardsQ.error && !cardsQ.data ? (
             <InlineNotice tone="rose" className="mb-4">
@@ -123,14 +146,29 @@ export function Dashboard() {
               </button>
             </InlineNotice>
           ) : null}
-          <OnboardingBanner cards={cards} counts={eventsQ.data?.counts ?? null} onConnect={() => setConnectOpen(true)} />
+
+          {/* Mode-aware greeting + collapsible onboarding */}
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-mint-400">
+                {mode === 'live' ? 'Live Mode · real USDC' : 'Sandbox Mode · testnet'}
+              </p>
+              <h1 className="font-display text-3xl font-semibold tracking-[-0.025em] text-fog-100 sm:text-4xl">Command Center</h1>
+              <p className="mt-1.5 text-sm text-fog-300">
+                {cards.length === 0
+                  ? 'Issue your first disposable virtual card to put your agent on a Leash.'
+                  : `${cards.length} virtual card${cards.length === 1 ? '' : 's'} · ${formatUsd(balance, { precise: true })} under guard.`}
+              </p>
+            </div>
+          </div>
+          <OnboardingBanner cards={cards} counts={eventsQ.data?.counts ?? null} onConnect={openConnect} />
           <div className="mt-4">
             <KpiStrip cards={cards} counts={eventsQ.data?.counts ?? null} />
           </div>
         </section>
 
+        {/* Deck + controls: the executive center of the page */}
         <section id="cards" className="relative mt-8 grid scroll-mt-28 gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-          {/* 30/10: ambient WebGL guard rings behind the deck (CSS fallback inside). */}
           <ConsoleAmbientLazy />
           <div className="relative z-10 min-w-0">
             <div className="mb-5 flex items-end justify-between gap-3">
@@ -140,9 +178,6 @@ export function Dashboard() {
                   Deck <span className="font-mono text-sm font-normal text-fog-500">{cards.length} card{cards.length === 1 ? '' : 's'}</span>
                 </h2>
               </div>
-              <GradientButton size="sm" variant="glass" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
-                New card
-              </GradientButton>
             </div>
             {cardsQ.loading ? (
               <div className="aspect-[1.586] w-full animate-pulse rounded-[24px] bg-white/[0.05]" />
@@ -184,46 +219,45 @@ export function Dashboard() {
           </div>
         </section>
 
-        <section id="sandbox" className="mt-8 scroll-mt-28">
-          <SandboxPanel
-            cards={cards}
-            activeCardId={sandboxCardId ?? activeCard?.id ?? null}
-            onSelectCard={setSandboxCardId}
-            onSimulated={() => {
-              void cardsQ.refresh();
-              void eventsQ.refresh();
-              void detailQ.refresh();
-            }}
+        {/* Quick links to the dedicated pages */}
+        <section className="mt-8 grid gap-4 sm:grid-cols-2">
+          <QuickLink
+            href="/sandbox"
+            icon={<FlaskConical className="h-5 w-5" />}
+            title="Test an Attack in Sandbox"
+            copy="Fire lookalikes, injections and over-budget charges at your agent in the adversarial lab."
+            tone="mint"
+          />
+          <QuickLink
+            href="/activity"
+            icon={<History className="h-5 w-5" />}
+            title="View Full Audit Trail"
+            copy="Every HMAC-verified webhook, transaction and OTP code, searchable and inspectable."
+            tone="violet"
           />
         </section>
 
-        <section id="activity" className="mt-8 scroll-mt-28">
-          <ActivityFeed events={eventsQ.data?.events ?? []} cards={cards} loading={eventsQ.loading} refreshing={eventsQ.refreshing} onRefresh={() => void eventsQ.refresh()} />
-        </section>
+        {/* Perimeter hint */}
+        <p className="mt-10 flex items-center justify-center gap-2 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-fog-600">
+          <Radar className="h-3.5 w-3.5 text-mint-500/60" />
+          {mode === 'live' ? 'Live perimeter · real USDC cards only' : 'Sandbox perimeter · fake funds, real firewall'}
+        </p>
       </main>
 
-      <CreateCardModal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreated={(card: VirtualCard) => {
-          setActiveId(card.id);
-          void cardsQ.refresh();
-          void eventsQ.refresh();
-        }}
+      <TopupDrawer
+        open={topupOpen}
+        onClose={() => setTopupOpen(false)}
+        card={activeCard}
+        onDone={() => void refreshAll()}
         onLivePayment={setLiveCheckout}
       />
-      <TopupDrawer open={topupOpen} onClose={() => setTopupOpen(false)} card={activeCard} onDone={() => void refreshAll()} onLivePayment={setLiveCheckout} />
+      <WalletQrModal open={walletOpen} onClose={() => setWalletOpen(false)} cardId={activeCard?.id ?? null} />
       <PaymentCheckoutModal
         open={liveCheckout != null}
         onClose={() => setLiveCheckout(null)}
         checkout={liveCheckout}
-        onCompleted={() => {
-          void cardsQ.refresh();
-          void eventsQ.refresh();
-        }}
+        onCompleted={() => void refreshAll()}
       />
-      <WalletQrModal open={walletOpen} onClose={() => setWalletOpen(false)} cardId={activeCard?.id ?? null} />
-      <ConnectAgentDrawer open={connectOpen} onClose={() => setConnectOpen(false)} />
-    </>
+    </ConsoleShell>
   );
 }
