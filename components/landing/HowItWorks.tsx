@@ -115,7 +115,7 @@ const STEPS: Step[] = [
   {
     n: '03',
     title: 'Screen Every Purchase First',
-    desc: 'Every agent charge hits Leash&rsquo;s deterministic firewall before Vibed approves or declines it: lookalikes, prompt injection and over-cap amounts are vetoed on the spot.',
+    desc: 'Every agent charge hits Leash’s deterministic firewall before Vibed approves or declines it: lookalikes, prompt injection and over-cap amounts are vetoed on the spot.',
     icon: <ShieldCheck className="h-5 w-5" />,
     visual: (
       <>
