@@ -437,6 +437,88 @@ export async function logAgentRequest(input: AgentRequestInput): Promise<AgentRe
 }
 
 // ---------------------------------------------------------------------------
+// Customer payment intents (Live Mode hosted checkouts, POST /payments)
+// ---------------------------------------------------------------------------
+
+export interface PaymentIntentRow {
+  id: string;
+  vibed_payment_id: string;
+  user_id: string;
+  kind: 'issuance' | 'topup' | string;
+  card_id: string | null;
+  card_type: string | null;
+  label: string | null;
+  allowed_merchant: string | null;
+  max_spend_usd: number | null;
+  card_purpose: string | null;
+  amount_usd: number;
+  status: string;
+  is_test: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaymentIntentInput {
+  vibed_payment_id: string;
+  user_id: string;
+  kind: 'issuance' | 'topup';
+  card_id?: string | null;
+  card_type?: 'standard' | 'online' | null;
+  label?: string | null;
+  allowed_merchant?: string | null;
+  max_spend_usd?: number | null;
+  card_purpose?: string | null;
+  amount_usd: number;
+  is_test?: boolean;
+}
+
+/** Maps a "table missing" Supabase error to a clean, actionable message. */
+function paymentIntentsMissing(err: Error): boolean {
+  return /payment_intents[^.]*?(does not exist|schema cache|failed to parse)/i.test(err.message ?? '');
+}
+
+export class PaymentsNotMigratedError extends Error {
+  constructor() {
+    super('The live-payments table is not applied yet. Run supabase/migrations/003_live_payments.sql in the Supabase SQL editor, then retry.');
+    this.name = 'PaymentsNotMigratedError';
+  }
+}
+
+export async function insertPaymentIntent(input: PaymentIntentInput): Promise<PaymentIntentRow> {
+  const { data, error } = await getSupabaseAdmin()
+    .from('payment_intents')
+    .insert(input)
+    .select('*')
+    .single();
+  if (error) {
+    if (paymentIntentsMissing(new Error(error.message))) throw new PaymentsNotMigratedError();
+    throw new Error(`Failed to store payment intent: ${error.message}`);
+  }
+  return data as PaymentIntentRow;
+}
+
+export async function getPaymentIntent(vibedPaymentId: string): Promise<PaymentIntentRow | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from('payment_intents')
+    .select('*')
+    .eq('vibed_payment_id', vibedPaymentId)
+    .maybeSingle();
+  if (error) {
+    if (paymentIntentsMissing(new Error(error.message))) throw new PaymentsNotMigratedError();
+    throw new Error(`Failed to read payment intent: ${error.message}`);
+  }
+  return (data as PaymentIntentRow | null) ?? null;
+}
+
+export async function updatePaymentIntentStatus(id: string, status: string): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from('payment_intents')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw new Error(`Failed to update payment intent: ${error.message}`);
+}
+
+// ---------------------------------------------------------------------------
 // Idempotency (webhook event replay + outbound POST audit)
 // ---------------------------------------------------------------------------
 

@@ -4,13 +4,17 @@ import { apiError, errorResponse } from '@/lib/api';
 import {
   findCardByVibedId,
   findUserByPrivyId,
+  getPaymentIntent,
   hasIdempotencyKey,
   insertCardIfAbsent,
   logCardEvent,
   recordIdempotencyKey,
+  syncCardFromVibed,
   updateCardRow,
+  updatePaymentIntentStatus,
+  upsertCard,
 } from '@/lib/db';
-import { isSandboxKey } from '@/lib/vibed';
+import { getCard, isSandboxKey } from '@/lib/vibed';
 
 /**
  * POST /api/webhooks/vibed: Vibed event receiver.
@@ -200,12 +204,78 @@ export async function POST(req: Request) {
         break;
       }
 
-      // Acknowledged + logged, no card state to mutate.
-      case 'balance.low':
-      case 'payment.completed':
+      // Live-mode customer payments: the cardholder paid (or the checkout
+      // failed/expired/underpaid) through Vibed's hosted USDC checkout.
+      case 'payment.completed': {
+        const payment = (data.payment ?? {}) as Record<string, unknown>;
+        const paymentId = str(payment.id);
+        const intent = paymentId ? await getPaymentIntent(paymentId) : null;
+        const purpose = str(payment.purpose) ?? intent?.kind ?? null;
+        const amount = num(payment.amount_usd);
+        const paidCardId = str(payment.card_id);
+
+        if (intent?.kind === 'issuance') {
+          // The card the customer paid for now exists on Vibed: create its row
+          // with the policy captured at checkout (upsert: card.issued may have
+          // landed first with a lean row; whoever wins, the policy sticks).
+          if (paidCardId) {
+            const created = await upsertCard({
+              user_id: intent.user_id,
+              vibed_card_id: paidCardId,
+              client_ref: str(payment.client_ref) ?? intent.user_id,
+              label: intent.label ?? null,
+              status: 'pending',
+              activation_pending: true,
+              balance_usd: amount ?? intent.amount_usd,
+              allowed_merchant: intent.allowed_merchant ?? null,
+              max_spend_usd: intent.max_spend_usd ?? null,
+              purpose: intent.card_purpose ?? null,
+              is_test: false,
+            });
+            card = created;
+          }
+        } else if (paidCardId) {
+          // Top-up checkout completed: refresh the card's live state from Vibed
+          // (the money landed on it there) and re-resolve the local row.
+          const localCard = await findCardByVibedId(paidCardId);
+          if (localCard) {
+            try {
+              const { data: vibedCard } = await getCard(paidCardId, { mode: isTest ? 'sandbox' : 'live' });
+              card = await syncCardFromVibed(localCard, vibedCard);
+            } catch {
+              card = localCard; // sync is best-effort; the audit row still lands
+            }
+          }
+        }
+
+        if (intent) await updatePaymentIntentStatus(intent.id, 'completed');
+        await logEvent({ event_type: 'payment.completed', status: 'completed', amount_usd: amount });
+        break;
+      }
+
       case 'payment.failed':
       case 'payment.expired':
-      case 'payment.underpaid':
+      case 'payment.underpaid': {
+        const payment = (data.payment ?? {}) as Record<string, unknown>;
+        const paymentId = str(payment.id);
+        const intent = paymentId ? await getPaymentIntent(paymentId) : null;
+        // Attach the audit row to the card when the payment references one
+        // (top-up failures after the card exists).
+        if (!card) {
+          const paidCardId = str(payment.card_id);
+          if (paidCardId) card = await findCardByVibedId(paidCardId);
+        }
+        if (intent) await updatePaymentIntentStatus(intent.id, event.type.split('.')[1] ?? 'failed');
+        await logEvent({
+          event_type: event.type,
+          status: str(payment.status) ?? event.type.split('.')[1] ?? null,
+          amount_usd: num(payment.amount_usd),
+        });
+        break;
+      }
+
+      // Acknowledged + logged, no card state to mutate.
+      case 'balance.low':
       case 'test.ping':
       default: {
         await logEvent({ event_type: event.type, status: str(data.status) });

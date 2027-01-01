@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
 import { authenticate } from '@/lib/auth';
-import { cardNotFound, errorResponse, parseBody } from '@/lib/api';
-import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey, syncCardFromVibed } from '@/lib/db';
+import { apiError, cardNotFound, errorResponse, parseBody } from '@/lib/api';
+import { ensureUser, getCardForUser, logCardEvent, recordIdempotencyKey, syncCardFromVibed, insertPaymentIntent, PaymentsNotMigratedError } from '@/lib/db';
 import { topupSchema } from '@/lib/schemas';
-import { getCard, resolveMode, topUpCard } from '@/lib/vibed';
+import { createPayment, getCard, resolveMode, topUpCard } from '@/lib/vibed';
 
 /**
  * POST /api/cards/[id]/topup: { amount_usd }
@@ -29,6 +29,73 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const parsed = await parseBody(req, topupSchema);
     if (!parsed.ok) return parsed.response;
     const { amount_usd } = parsed.data;
+
+    // -------------------------------------------------------------------
+    // LIVE MODE: the cardholder pays the top-up themselves through Vibed's
+    // hosted USDC-on-Solana checkout; the prepaid API balance is untouched
+    // and the load lands via the payment.completed webhook.
+    // -------------------------------------------------------------------
+    if (mode === 'live') {
+      const idempotencyKey = randomUUID();
+      const { data: payment } = await createPayment(
+        {
+          type: 'topup',
+          card_id: card.vibed_card_id,
+          amount_usd,
+          client_ref: auth.privyUserId,
+        },
+        idempotencyKey,
+        'live',
+      );
+      await recordIdempotencyKey(idempotencyKey, 'vibed:payments.topup');
+      try {
+        await insertPaymentIntent({
+          vibed_payment_id: payment.id,
+          user_id: user.id,
+          kind: 'topup',
+          card_id: card.id,
+          amount_usd,
+          is_test: false,
+        });
+      } catch (err) {
+        if (err instanceof PaymentsNotMigratedError) {
+          return apiError(503, 'PAYMENTS_NOT_MIGRATED', err.message);
+        }
+        throw err;
+      }
+      await logCardEvent({
+        card_id: card.id,
+        vibed_card_id: card.vibed_card_id,
+        event_type: 'payment.waiting',
+        status: payment.status,
+        amount_usd,
+        raw_payload: { payment_id: payment.id, purpose: 'topup', amount_usd },
+        is_test: false,
+      });
+      return Response.json(
+        {
+          payment: {
+            id: payment.id,
+            status: payment.status,
+            purpose: payment.purpose ?? 'topup',
+            amount_usd: payment.amount_usd ?? amount_usd,
+            price_usd: payment.price_usd ?? null,
+            fee_usd: payment.fee_usd ?? null,
+            pay_amount: payment.pay_amount ?? null,
+            pay_currency: payment.pay_currency ?? 'USDC',
+            pay_network: payment.pay_network ?? 'solana',
+            pay_address: payment.pay_address ?? null,
+            checkout_url: payment.checkout_url ?? null,
+            solana_pay_url: payment.solana_pay_url ?? null,
+            expires_at: payment.expires_at ?? null,
+          },
+          note: 'Pay the checkout in USDC on Solana. The top-up lands on this virtual card once the payment completes.',
+        },
+        { status: 201 },
+      );
+    }
+
+    // Sandbox: direct load from the (fake) prepaid API balance, exactly as before.
 
     // Fresh Vibed state decides whether this is the card's first top-up.
     const { data: vibedCard } = await getCard(card.vibed_card_id, { mode });

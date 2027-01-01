@@ -19,6 +19,9 @@ export const createCardSchema = z
     /** Firewall policy: hard per-request spend cap in USD. */
     max_spend_usd: z.number().positive().max(100_000).optional(),
     purpose: z.string().trim().min(1).max(200).optional(),
+    /** Live Mode only: the first load in USD, paid by the customer at checkout
+     *  (POST /payments, minimum 10 standard / 5 online). */
+    first_load_usd: z.number().positive().max(100_000).optional(),
   })
   .strict();
 

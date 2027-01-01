@@ -427,6 +427,70 @@ export async function getApiBalance(mode: VibedMode = 'sandbox') {
 }
 
 // ---------------------------------------------------------------------------
+// Customer payments (POST /payments): hosted USDC-on-Solana checkout
+// ---------------------------------------------------------------------------
+
+export interface VibedPayment {
+  id: string;
+  object?: 'payment';
+  status: string; // waiting | paid | processing | completed | failed | expired | underpaid
+  purpose?: 'card' | 'topup' | string;
+  card_type?: 'standard' | 'online' | null;
+  /** The Vibed card this payment loads (new-card payments fill it once completed). */
+  card_id?: string | null;
+  client_ref?: string | null;
+  amount_usd?: number;
+  price_usd?: number;
+  fee_usd?: number;
+  /** Total the customer pays in USDC (price + fee). */
+  pay_amount?: number;
+  pay_currency?: 'USDC' | string;
+  pay_network?: 'solana' | string;
+  /** One-time USDC address. Shown to the paying customer only; never stored. */
+  pay_address?: string;
+  checkout_url?: string;
+  solana_pay_url?: string;
+  received_usdc?: number;
+  error?: string | null;
+  expires_at?: string | null;
+}
+
+export interface CreatePaymentInput {
+  /** 'card' = a new card (first load), 'topup' = load an existing card. */
+  type: 'card' | 'topup';
+  /** Vibed card id (type topup). */
+  card_id?: string;
+  /** USD that goes on the card (top-up min 9; new card min 10; online cards min 5). */
+  amount_usd: number;
+  client_ref?: string;
+  email?: string;
+  name?: string;
+  card_type?: 'standard' | 'online';
+  /** Required for type card (not card_type online), checked before payment. */
+  phone?: string;
+}
+
+/** Hosted customer payment: the customer pays USDC themselves; zero prepaid API balance needed. */
+export async function createPayment(input: CreatePaymentInput, idempotencyKey?: string, mode: VibedMode = 'live') {
+  return vibedRequest<VibedPayment>({
+    method: 'POST',
+    path: '/payments',
+    body: input,
+    idempotencyKey,
+    mode,
+  });
+}
+
+/** Payment status (waiting → paid → processing → completed / failed / expired / underpaid). */
+export async function getPayment(paymentId: string, mode: VibedMode = 'live') {
+  return vibedRequest<VibedPayment>({
+    method: 'GET',
+    path: `/payments/${encodeURIComponent(paymentId)}`,
+    mode,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Sandbox helpers (vbd_test_ keys only: fake cards, fake $1,000 balance).
 // These always use the sandbox key: they are, by definition, sandbox-only.
 // ---------------------------------------------------------------------------

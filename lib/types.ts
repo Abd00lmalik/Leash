@@ -25,6 +25,34 @@ export interface VirtualCard {
   updated_at: string;
 }
 
+/** Hosted customer checkout (Vibed POST /payments): the cardholder pays USDC on Solana. */
+export interface PaymentCheckout {
+  id: string;
+  status: string;
+  purpose: string | null;
+  amount_usd: number;
+  price_usd?: number | null;
+  fee_usd?: number | null;
+  pay_amount?: number | null;
+  pay_currency?: string | null;
+  pay_network?: string | null;
+  pay_address?: string | null;
+  checkout_url?: string | null;
+  solana_pay_url?: string | null;
+  expires_at?: string | null;
+}
+
+/** Response of live-mode POST /api/cards and POST /api/cards/[id]/topup. */
+export interface CreatePaymentResponse {
+  payment: PaymentCheckout;
+  note: string;
+}
+
+/** GET /api/payments/[id]: status of a checkout the caller started. */
+export interface PaymentStatusResponse {
+  payment: PaymentCheckout & { received_usdc?: number | null; error?: string | null };
+}
+
 /** GET /api/config/mode: whether the server has a live API key configured. */
 export interface ModeConfigResponse {
   liveAvailable: boolean;

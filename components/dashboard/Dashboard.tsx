@@ -10,6 +10,7 @@ import { CardControls } from '@/components/dashboard/CardControls';
 import { ConnectAgentDrawer } from '@/components/dashboard/ConnectAgentDrawer';
 import { ConsoleAmbientLazy } from '@/components/dashboard/ConsoleAmbientLazy';
 import { CreateCardModal } from '@/components/dashboard/CreateCardModal';
+import { PaymentCheckoutModal } from '@/components/dashboard/PaymentCheckoutModal';
 import { KpiStrip } from '@/components/dashboard/KpiStrip';
 import { OnboardingBanner } from '@/components/dashboard/OnboardingBanner';
 import { SandboxPanel } from '@/components/dashboard/SandboxPanel';
@@ -20,7 +21,7 @@ import { GradientButton } from '@/components/ui/Button';
 import { InlineNotice, Splash } from '@/components/ui/Loading';
 import { useApi, useApiQuery, notifyApiError } from '@/hooks/useApi';
 import { useAuth } from '@/hooks/useAuth';
-import type { CardDetailResponse, CardListResponse, EventListResponse, RevealDetails, VirtualCard } from '@/lib/types';
+import type { CardDetailResponse, CardListResponse, EventListResponse, PaymentCheckout, RevealDetails, VirtualCard } from '@/lib/types';
 
 const SECTION_IDS = ['overview', 'cards', 'sandbox', 'activity'] as const;
 
@@ -54,6 +55,7 @@ export function Dashboard() {
   const [topupOpen, setTopupOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [liveCheckout, setLiveCheckout] = useState<PaymentCheckout | null>(null);
   const [sandboxCardId, setSandboxCardId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -208,8 +210,18 @@ export function Dashboard() {
           void cardsQ.refresh();
           void eventsQ.refresh();
         }}
+        onLivePayment={setLiveCheckout}
       />
-      <TopupDrawer open={topupOpen} onClose={() => setTopupOpen(false)} card={activeCard} onDone={() => void refreshAll()} />
+      <TopupDrawer open={topupOpen} onClose={() => setTopupOpen(false)} card={activeCard} onDone={() => void refreshAll()} onLivePayment={setLiveCheckout} />
+      <PaymentCheckoutModal
+        open={liveCheckout != null}
+        onClose={() => setLiveCheckout(null)}
+        checkout={liveCheckout}
+        onCompleted={() => {
+          void cardsQ.refresh();
+          void eventsQ.refresh();
+        }}
+      />
       <WalletQrModal open={walletOpen} onClose={() => setWalletOpen(false)} cardId={activeCard?.id ?? null} />
       <ConnectAgentDrawer open={connectOpen} onClose={() => setConnectOpen(false)} />
     </>

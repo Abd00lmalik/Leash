@@ -119,10 +119,17 @@ defaults to sandbox, and never falls back between keys:
 
 - **Sandbox** (default): the test key. Fake cards, fake balance, full "Try to
   Trick the Agent" simulations.
-- **Live**: `VIBED_LIVE_API_KEY`. Real USDC. Cards, events and KPI stats are
-  stamped `is_test` and strictly filtered per mode: sandbox and live data
-  never mix in Supabase or the console. The sandbox simulate/activate
-  endpoints reject live mode with `400 SANDBOX_ONLY`.
+- **Live**: `VIBED_LIVE_API_KEY`. Real USDC, and the cardholder pays for cards
+  and top-ups THEMSELVES through Vibed's hosted checkout (`POST /payments`,
+  USDC on Solana): issuing a live card or topping one up returns a one-time
+  `pay_address` / `checkout_url` (valid 24h) instead of touching the
+  platform's prepaid API balance. The `payment.completed` webhook then creates
+  or loads the card automatically. Run
+  `supabase/migrations/003_live_payments.sql` (payment intents table) before
+  using Live checkouts. Cards, events and KPI stats are stamped `is_test` and
+  strictly filtered per mode: sandbox and live data never mix in Supabase or
+  the console. The sandbox simulate/activate endpoints reject live mode with
+  `400 SANDBOX_ONLY`.
 - `GET /api/config/mode` → `{ liveAvailable }` tells the UI whether a live
   key exists; the toggle disables Live (with a note) until it does.
 

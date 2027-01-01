@@ -10,16 +10,32 @@ import { Drawer } from '@/components/ui/Overlays';
 import { pushToast } from '@/components/ui/Toast';
 import { notifyApiError, useApi } from '@/hooks/useApi';
 import { formatUsd } from '@/lib/format';
-import type { TopupResponse, VirtualCard } from '@/lib/types';
+import type { CreatePaymentResponse, TopupResponse, VirtualCard } from '@/lib/types';
+import { useMode } from '@/components/ModeProvider';
 
 const QUICK_AMOUNTS = [10, 25, 50, 100];
 
 /** Top-up sheet: enforces $9 minimum, $10 for a card's first top-up; handles the normal 202 processing answer. */
-export function TopupDrawer({ open, onClose, card, onDone }: { open: boolean; onClose: () => void; card: VirtualCard | null; onDone: () => void }) {
+export function TopupDrawer({
+  open,
+  onClose,
+  card,
+  onDone,
+  onLivePayment,
+}: {
+  open: boolean;
+  onClose: () => void;
+  card: VirtualCard | null;
+  onDone: () => void;
+  /** Live Mode: the top-up is paid at a hosted checkout instead of instantly. */
+  onLivePayment: (checkout: CreatePaymentResponse['payment']) => void;
+}) {
   const { request } = useApi();
+  const { mode } = useMode();
   const [amount, setAmount] = useState('10');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<TopupResponse | null>(null);
+  const live = mode === 'live';
   const isFirstTopup = !!card && card.activation_pending && (card.balance_usd ?? 0) <= 0;
   const minimum = isFirstTopup ? 10 : 9;
   const parsed = Number(amount);
@@ -36,6 +52,13 @@ export function TopupDrawer({ open, onClose, card, onDone }: { open: boolean; on
     if (!card || !valid) return;
     setSubmitting(true);
     try {
+      if (live) {
+        // Live Mode: hosted USDC checkout; the load lands via payment.completed.
+        const response = await request<CreatePaymentResponse>(`/api/cards/${card.id}/topup`, { method: 'POST', body: { amount_usd: parsed } });
+        onLivePayment(response.payment);
+        onClose();
+        return;
+      }
       const response = await request<TopupResponse>(`/api/cards/${card.id}/topup`, { method: 'POST', body: { amount_usd: parsed } });
       setResult(response);
       const processing = response.topup?.status === 'processing';
@@ -122,11 +145,13 @@ export function TopupDrawer({ open, onClose, card, onDone }: { open: boolean; on
             />
           </Field>
           <InlineNotice tone="muted">
-            Top-ups usually answer <span className="font-mono text-fog-200">202 processing</span> and land with the{' '}
-            <span className="font-mono text-fog-200">topup.completed</span> webhook. Vibed charges its top-up fee to your API balance.
+            {live
+              ? 'Live Mode: you pay this top-up yourself at a hosted USDC checkout on Solana. No platform balance is used.'
+              : <>Top-ups usually answer <span className="font-mono text-fog-200">202 processing</span> and land with the{' '}
+                 <span className="font-mono text-fog-200">topup.completed</span> webhook. Vibed charges its top-up fee to your API balance.</>}
           </InlineNotice>
           <GradientButton variant="mint" icon={<ArrowUpCircle className="h-4 w-4" />} onClick={submit} loading={submitting} disabled={!valid} fullWidth>
-            Top up {valid ? formatUsd(parsed, { precise: true }) : ''}
+            {live ? `Pay ${valid ? formatUsd(parsed, { precise: true }) : ''} at checkout` : `Top up ${valid ? formatUsd(parsed, { precise: true }) : ''}`}
           </GradientButton>
         </div>
       )}
