@@ -174,8 +174,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       request_id: request.id,
       firewall: {
         verdict: firewall.verdict,
+        approved: firewall.verdict === 'allow',
         risk_score: firewall.riskScore,
         reasons: firewall.reasons,
+        remaining_cap_usd:
+          card.max_spend_usd != null || card.balance_usd != null
+            ? Math.max(0, Math.min(...[card.max_spend_usd, card.balance_usd].filter((v): v is number => v != null)))
+            : null,
         checks: firewall.checks,
         llm_enriched: firewall.llmEnriched,
       },

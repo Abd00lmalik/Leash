@@ -150,8 +150,12 @@ export interface SandboxScenarioResult {
   request_id: string;
   firewall: {
     verdict: FirewallVerdict;
+    /** Boolean mirror of the verdict: true exactly when verdict is allow. */
+    approved: boolean;
     risk_score: number;
     reasons: string[];
+    /** Most a follow-up request could still pass with (min of per-request cap and balance); null without a card. */
+    remaining_cap_usd: number | null;
     checks: FirewallCheck[];
     llm_enriched: boolean;
   };

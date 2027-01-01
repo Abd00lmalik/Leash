@@ -110,7 +110,7 @@ All routes except `/api/health` and `/api/webhooks/vibed` require
 | `POST /api/cards/[id]/freeze` / `unfreeze` | Freeze/unfreeze on Vibed + sync. |
 | `GET /api/cards/[id]/codes` | Verification codes (3-D Secure `payment_3ds`, …), proxied from Vibed. |
 | `POST /api/cards/[id]/wallet-code` | Apple Pay / Google Pay link. The fresh `wallet_link` goes straight to the cardholder, **never persisted**. |
-| `POST /api/firewall/evaluate` | Screen an agent purchase. Body: `{ requested_merchant, requested_amount_usd, justification, source_prompt?, card_id? }`. Logs `agent_requests` + a `card_events` verdict row. |
+| `POST /api/firewall/evaluate` | Screen an agent purchase. Body: `{ requested_merchant, requested_amount_usd, justification, source_prompt?, card_id? }`. Logs `agent_requests` + a `card_events` verdict row. Response adds the agent-facing contract: `approved` (true exactly when `verdict` is `allow`) and `remaining_cap_usd` (the most a follow-up request can still pass with: the lower of the card's spend cap and its balance). |
 | `POST /api/sandbox/cards/[id]/activate` | Sandbox-only: switch a test card on at once (`POST /sandbox/cards/{id}/activate`). |
 | `POST /api/sandbox/cards/[id]/simulate` | The "try to trick the agent" demo (see below). Body: `{ scenario, merchant?, amount_usd?, justification?, source_prompt? }`. |
 | `GET /api/events?limit=60` | The user's `card_events` (newest first) + counts (`total`, `vetoed`, `allowed`, `review`, `otp`, `transactions`) for the live activity feed. |

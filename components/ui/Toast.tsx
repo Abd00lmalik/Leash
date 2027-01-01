@@ -108,7 +108,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 exit={reduce ? { opacity: 0 } : { opacity: 0, x: 32, scale: 0.96 }}
                 transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 role="status"
-                className="glass-panel pointer-events-auto relative flex w-full max-w-sm items-start gap-3 overflow-hidden rounded-2xl p-4 pl-5"
+                className="glass-panel pointer-events-none relative flex w-full max-w-sm items-start gap-3 overflow-hidden rounded-2xl p-4 pl-5"
                 style={{ boxShadow: `0 12px 40px rgba(0,0,0,0.45), 0 0 28px ${style.glow}` }}
               >
                 <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: style.bar }} />
@@ -121,7 +121,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   type="button"
                   aria-label="Dismiss notification"
                   onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-                  className="-mr-1 rounded-md p-1 text-fog-500 transition hover:bg-white/5 hover:text-fog-100"
+                  className="pointer-events-auto -mr-1 rounded-md p-1 text-fog-500 transition hover:bg-white/5 hover:text-fog-100"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

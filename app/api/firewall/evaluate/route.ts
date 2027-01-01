@@ -14,6 +14,13 @@ import { screenAgentRequest } from '@/lib/firewall';
  * allowed_merchant / max_spend_usd / balance feed the deterministic rules.
  * The verdict, risk score and reasons are logged to agent_requests (and
  * card_events when a card is involved) and returned.
+ *
+ * Response (the agent-facing contract): { request_id, card_id, verdict,
+ * approved, risk_score, reasons, remaining_cap_usd, checks, llm_enriched }.
+ * `approved` is true exactly when verdict is allow, and
+ * `remaining_cap_usd` is the most a follow-up request could still pass with
+ * (the lower of the card's per-request cap and its balance), so an agent
+ * can act on the answer immediately.
  */
 export async function POST(req: Request) {
   try {
@@ -74,12 +81,20 @@ export async function POST(req: Request) {
       });
     }
 
+    // Agent-facing surface: `approved` is the boolean agents branch on, and
+    // `remaining_cap_usd` is the most a follow-up request could still pass
+    // with (min of the card's per-request cap and its current balance).
+    const ceilings = [maxSpendUsd, balanceUsd].filter((v): v is number => v != null);
+    const remainingCapUsd = cardId ? (ceilings.length > 0 ? Math.max(0, Math.min(...ceilings)) : null) : null;
+
     return Response.json({
       request_id: request.id,
       card_id: cardId,
       verdict: result.verdict,
+      approved: result.verdict === 'allow',
       risk_score: result.riskScore,
       reasons: result.reasons,
+      remaining_cap_usd: remainingCapUsd,
       checks: result.checks,
       llm_enriched: result.llmEnriched,
     });

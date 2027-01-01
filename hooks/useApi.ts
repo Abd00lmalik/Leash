@@ -270,3 +270,21 @@ export function notifyApiError(err: unknown) {
   if (copy) pushToast(copy);
   else if (err instanceof Error && err.message) pushToast({ title: 'Something went wrong', message: err.message, variant: 'error' });
 }
+
+/** Cross-page refresh signal: a completed hosted checkout (shell-level modal) tells every console page to re-query. */
+const LEASH_REFRESH_EVENT = 'leash:refresh';
+
+export function broadcastLeashRefresh() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(LEASH_REFRESH_EVENT));
+}
+
+/** Re-runs `handler` (kept fresh in a ref) whenever a checkout completes anywhere in the console. */
+export function useLeashRefresh(handler: () => void) {
+  const ref = useRef(handler);
+  ref.current = handler;
+  useEffect(() => {
+    const listener = () => ref.current();
+    window.addEventListener(LEASH_REFRESH_EVENT, listener);
+    return () => window.removeEventListener(LEASH_REFRESH_EVENT, listener);
+  }, []);
+}

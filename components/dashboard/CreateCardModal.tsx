@@ -9,7 +9,7 @@ import { InlineNotice } from '@/components/ui/Loading';
 import { Modal } from '@/components/ui/Overlays';
 import { pushToast } from '@/components/ui/Toast';
 import { useAuth } from '@/hooks/useAuth';
-import { notifyApiError, useApi } from '@/hooks/useApi';
+import { ApiError, notifyApiError, useApi } from '@/hooks/useApi';
 import { formatUsd, isValidPhone } from '@/lib/format';
 import type { CreateCardResponse, CreatePaymentResponse, VirtualCard } from '@/lib/types';
 import { useMode } from '@/components/ModeProvider';
@@ -48,24 +48,40 @@ export function CreateCardModal({ open, onClose, onCreated, onLivePayment }: Cre
     setFirstLoad((prev) => prev || '25');
   }, [open]);
 
-  const phoneError = type === 'standard' && phone.length > 0 && !isValidPhone(phone) ? 'International format, e.g. +14155550123' : null;
+  const live = mode === 'live';
+  // Every blocking condition gets a visible field error, so a disabled button
+  // is always explained on screen instead of failing silently.
+  const phoneError =
+    type === 'standard' && !isValidPhone(phone)
+      ? phone.trim().length === 0
+        ? 'Cardholder mobile number is required for standard virtual cards (Vibed registers the card with it).'
+        : 'International format, e.g. +14155550123'
+      : null;
+  const labelError = label.trim().length === 0 ? 'Give this virtual card a label so you can tell it apart.' : null;
   const maxSpendNumber = Number(maxSpend);
   const maxSpendError = maxSpend && (!Number.isFinite(maxSpendNumber) || maxSpendNumber <= 0) ? 'Enter a positive amount' : null;
-  const live = mode === 'live';
   const firstLoadNumber = Number(firstLoad);
   const firstLoadMin = type === 'online' ? 5 : 10;
   const firstLoadError =
-    live && firstLoad && (!Number.isFinite(firstLoadNumber) || firstLoadNumber < firstLoadMin)
-      ? `Live first load must be at least $${firstLoadMin}.`
+    live && (!firstLoad.trim() || !Number.isFinite(firstLoadNumber) || firstLoadNumber < firstLoadMin)
+      ? `Live first load must be at least $${firstLoadMin} (you pay it at the USDC checkout).`
       : null;
   const canSubmit =
     (type === 'online' || isValidPhone(phone)) &&
     !phoneError &&
+    !labelError &&
     !maxSpendError &&
     !firstLoadError &&
     (live ? firstLoad.trim().length > 0 && Number.isFinite(firstLoadNumber) && firstLoadNumber > 0 : true) &&
     label.trim().length > 0 &&
     !submitting;
+  // Belt and braces: whatever still blocks the submit is spelled out here too.
+  const blockers = [
+    phoneError && 'cardholder mobile number',
+    labelError && 'a label',
+    maxSpendError && 'a positive spend cap',
+    firstLoadError && `a first load of at least $${firstLoadMin}`,
+  ].filter((x): x is string => Boolean(x));
 
   async function submit() {
     if (!canSubmit) return;
@@ -106,8 +122,15 @@ export function CreateCardModal({ open, onClose, onCreated, onLivePayment }: Cre
       }
     } catch (err) {
       notifyApiError(err);
-      if (err instanceof Error && 'issues' in err && Array.isArray((err as { issues?: unknown }).issues)) {
+      // Every failure keeps a persistent inline reason in the modal, never a
+      // toast-only dead end: the exact code and message are shown here.
+      if (err instanceof ApiError) {
+        const detail = err.issues?.length ? ` (${err.issues.map((i) => `${i.path}: ${i.message}`).join(' · ')})` : '';
+        setError(`${err.code}: ${err.message}${detail}`);
+      } else if (err instanceof Error && err.message) {
         setError(err.message);
+      } else {
+        setError('Something went wrong while issuing the virtual card. Try again.');
       }
     } finally {
       setSubmitting(false);
@@ -134,7 +157,7 @@ export function CreateCardModal({ open, onClose, onCreated, onLivePayment }: Cre
             ]}
           />
         </Field>
-        <Field label="Label">
+        <Field label="Label" error={labelError}>
           <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={50} placeholder="OpenAI API Credit" autoFocus />
         </Field>
         {type === 'standard' ? (
@@ -179,6 +202,11 @@ export function CreateCardModal({ open, onClose, onCreated, onLivePayment }: Cre
             : 'Vibed charges the card issuance fee to your API balance (sandbox: fake $1,000).'}
         </InlineNotice>
         {error ? <InlineNotice tone="rose">{error}</InlineNotice> : null}
+        {!canSubmit && !submitting && blockers.length > 0 ? (
+          <InlineNotice tone="amber">
+            Complete {blockers.length === 1 ? blockers[0] : `${blockers.slice(0, -1).join(', ')} and ${blockers[blockers.length - 1]}`} to continue.
+          </InlineNotice>
+        ) : null}
         <GradientButton variant="mint" loading={submitting} disabled={!canSubmit} onClick={submit} fullWidth icon={<CreditCard className="h-4 w-4" />}>
           {live
             ? `Pay ${firstLoad && Number.isFinite(firstLoadNumber) ? formatUsd(firstLoadNumber, { precise: true }) : ''} at checkout`

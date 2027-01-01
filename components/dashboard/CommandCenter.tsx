@@ -15,7 +15,7 @@ import { PaymentCheckoutModal } from '@/components/dashboard/PaymentCheckoutModa
 import { TopupDrawer } from '@/components/dashboard/TopupDrawer';
 import { WalletQrModal } from '@/components/dashboard/WalletQrModal';
 import { InlineNotice } from '@/components/ui/Loading';
-import { useApi, useApiQuery, notifyApiError } from '@/hooks/useApi';
+import { useApi, useApiQuery, notifyApiError, useLeashRefresh } from '@/hooks/useApi';
 import type { CardDetailResponse, CardListResponse, EventListResponse, PaymentCheckout, RevealDetails } from '@/lib/types';
 import { formatUsd } from '@/lib/format';
 
@@ -104,6 +104,10 @@ export function CommandCenter() {
     void eventsQ.refresh();
     if (listCard) void detailQ.refresh();
   }, [cardsQ, eventsQ, detailQ, listCard]);
+
+  // A hosted checkout completing anywhere in the console (e.g. the shell-level
+  // modal for new live cards) re-queries the deck here.
+  useLeashRefresh(() => void refreshAll());
 
   const toggleReveal = useCallback(async () => {
     if (!activeCard) return;

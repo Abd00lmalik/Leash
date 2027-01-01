@@ -171,7 +171,7 @@ export function PaymentCheckoutModal({
             <p className="flex items-center justify-between gap-3 text-[11px] text-fog-500">
               <span className="inline-flex items-center gap-1.5">
                 {polling ? <span className="spinner" /> : <CheckCircle2 className="h-3.5 w-3.5 text-mint-500/70" />}
-                {polling ? `Watching the payment (status: ${status ?? 'waiting'})…` : 'Live status from the blockchain'}
+                {polling ? `Waiting for payment… (status: ${status ?? 'waiting'})` : 'Live status from the blockchain'}
               </span>
               <span className="inline-flex items-center gap-1">
                 <ShieldCheck className="h-3 w-3 text-mint-500/70" /> Vibed hosted checkout

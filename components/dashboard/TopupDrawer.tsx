@@ -8,7 +8,7 @@ import { Field, Input } from '@/components/ui/Form';
 import { InlineNotice } from '@/components/ui/Loading';
 import { Drawer } from '@/components/ui/Overlays';
 import { pushToast } from '@/components/ui/Toast';
-import { notifyApiError, useApi } from '@/hooks/useApi';
+import { ApiError, notifyApiError, useApi } from '@/hooks/useApi';
 import { formatUsd } from '@/lib/format';
 import type { CreatePaymentResponse, TopupResponse, VirtualCard } from '@/lib/types';
 import { useMode } from '@/components/ModeProvider';
@@ -35,6 +35,11 @@ export function TopupDrawer({
   const [amount, setAmount] = useState('10');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<TopupResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) setError(null);
+  }, [open]);
   const live = mode === 'live';
   const isFirstTopup = !!card && card.activation_pending && (card.balance_usd ?? 0) <= 0;
   const minimum = isFirstTopup ? 10 : 9;
@@ -51,6 +56,7 @@ export function TopupDrawer({
   async function submit() {
     if (!card || !valid) return;
     setSubmitting(true);
+    setError(null);
     try {
       if (live) {
         // Live Mode: hosted USDC checkout; the load lands via payment.completed.
@@ -72,6 +78,15 @@ export function TopupDrawer({
       onDone();
     } catch (err) {
       notifyApiError(err);
+      // Same rule as card creation: a persistent inline reason, never a toast-only dead end.
+      if (err instanceof ApiError) {
+        const detail = err.issues?.length ? ` (${err.issues.map((i) => `${i.path}: ${i.message}`).join(' · ')})` : '';
+        setError(`${err.code}: ${err.message}${detail}`);
+      } else if (err instanceof Error && err.message) {
+        setError(err.message);
+      } else {
+        setError('Something went wrong while topping up. Try again.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -133,7 +148,7 @@ export function TopupDrawer({
               </button>
             ))}
           </div>
-          <Field label="Amount (USD)" hint={isFirstTopup ? 'First top-up must be at least $10 (Vibed first_topup_min_usd).' : 'Later top-ups must be at least $9.'} error={amount && !valid ? `Minimum top-up is $${minimum}.` : null}>
+          <Field label="Amount (USD)" hint={isFirstTopup ? 'First top-up must be at least $10 (Vibed first_topup_min_usd).' : 'Later top-ups must be at least $9.'} error={!valid ? `Enter a top-up amount of at least $${minimum}.` : null}>
             <Input
               type="number"
               inputMode="decimal"
@@ -150,6 +165,7 @@ export function TopupDrawer({
               : <>Top-ups usually answer <span className="font-mono text-fog-200">202 processing</span> and land with the{' '}
                  <span className="font-mono text-fog-200">topup.completed</span> webhook. Vibed charges its top-up fee to your API balance.</>}
           </InlineNotice>
+          {error ? <InlineNotice tone="rose">{error}</InlineNotice> : null}
           <GradientButton variant="mint" icon={<ArrowUpCircle className="h-4 w-4" />} onClick={submit} loading={submitting} disabled={!valid} fullWidth>
             {live ? `Pay ${valid ? formatUsd(parsed, { precise: true }) : ''} at checkout` : `Top up ${valid ? formatUsd(parsed, { precise: true }) : ''}`}
           </GradientButton>

@@ -9,6 +9,7 @@ import { PaymentCheckoutModal } from '@/components/dashboard/PaymentCheckoutModa
 import { BottomNav, DesktopNav, MobileHeader } from '@/components/nav/Navigation';
 import { Splash } from '@/components/ui/Loading';
 import { useAuth } from '@/hooks/useAuth';
+import { broadcastLeashRefresh } from '@/hooks/useApi';
 import type { PaymentCheckout } from '@/lib/types';
 
 /** Cross-page actions surfaced by the shell (nav lives here, pages consume). */
@@ -76,7 +77,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         open={liveCheckout != null}
         onClose={() => setLiveCheckout(null)}
         checkout={liveCheckout}
-        onCompleted={() => undefined}
+        onCompleted={() => {
+          // The card lands via the payment.completed webhook; nudge every
+          // console page to re-query so the deck updates immediately.
+          broadcastLeashRefresh();
+        }}
       />
     </ConsoleActionsContext.Provider>
   );
