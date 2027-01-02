@@ -65,8 +65,23 @@ function QuickLink({
  * KPIs, the 3D virtual-card deck with its controls, and quick links to the
  * dedicated sandbox and audit pages. The simulator and the full feed live on
  * their own routes.
+ *
+ * The page renders ConsoleShell around CommandCenterContent: React context
+ * only flows downward, so only a component rendered THROUGH the shell's
+ * children (a descendant of the ConsoleActionsContext provider inside
+ * ConsoleShell) can call useConsoleActions. The component that renders the
+ * shell itself never can, and consuming it there silently produced no-op
+ * openCreate/openConnect handlers (dead deck button).
  */
 export function CommandCenter() {
+  return (
+    <ConsoleShell>
+      <CommandCenterContent />
+    </ConsoleShell>
+  );
+}
+
+function CommandCenterContent() {
   const { request } = useApi();
   const { mode } = useMode();
   const { openCreate, openConnect } = useConsoleActions();
@@ -138,7 +153,7 @@ export function CommandCenter() {
   const balance = cards.reduce((sum, c) => sum + (Number(c.balance_usd) || 0), 0);
 
   return (
-    <ConsoleShell>
+    <>
       <main className="mx-auto max-w-7xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] pt-24 md:px-6 md:pb-16 md:pt-24">
         {/* pb: the floating mobile bottom nav (plus safe-area) never overlaps content. */}
         <section id="overview" className="scroll-mt-28">
@@ -262,6 +277,6 @@ export function CommandCenter() {
         checkout={liveCheckout}
         onCompleted={() => void refreshAll()}
       />
-    </ConsoleShell>
+    </>
   );
 }

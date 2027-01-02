@@ -18,13 +18,19 @@ export interface ConsoleActions {
   openConnect: () => void;
 }
 
-const ConsoleActionsContext = createContext<ConsoleActions>({
-  openCreate: () => undefined,
-  openConnect: () => undefined,
-});
+const ConsoleActionsContext = createContext<ConsoleActions | null>(null);
 
 export function useConsoleActions(): ConsoleActions {
-  return useContext(ConsoleActionsContext);
+  const ctx = useContext(ConsoleActionsContext);
+  if (!ctx) {
+    // Context only flows downward and the provider lives INSIDE ConsoleShell,
+    // so only a component rendered through <ConsoleShell> children can see
+    // it. The old silent no-op default made any outside consumer (the page
+    // component that renders the shell) hand dead () => undefined handlers
+    // to buttons with no error anywhere. Fail loudly instead.
+    throw new Error('useConsoleActions() must be called from a component rendered inside <ConsoleShell> children, never from the component that renders the shell.');
+  }
+  return ctx;
 }
 
 /**
