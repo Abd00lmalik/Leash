@@ -36,6 +36,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     // and the load lands via the payment.completed webhook.
     // -------------------------------------------------------------------
     if (mode === 'live') {
+      // Vibed enforces the exact minimums itself (9 USD top-up, 5 for online
+      // shopping cards); guard the absolute floor locally so a nonsense
+      // amount fails fast with a clear reason instead of a round-trip.
+      if (!(amount_usd >= 5)) {
+        return apiError(
+          400,
+          'BAD_AMOUNT',
+          'Top-ups must be at least 9 USD (5 USD on online shopping virtual cards), paid at checkout.',
+        );
+      }
       const idempotencyKey = randomUUID();
       const { data: payment } = await createPayment(
         {

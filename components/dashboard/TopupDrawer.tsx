@@ -41,8 +41,11 @@ export function TopupDrawer({
     if (open) setError(null);
   }, [open]);
   const live = mode === 'live';
-  const isFirstTopup = !!card && card.activation_pending && (card.balance_usd ?? 0) <= 0;
-  const minimum = isFirstTopup ? 10 : 9;
+  // Vibed minimums: online shopping virtual cards top up from $5 and are on
+  // right away; standard cards from $9, with the first top-up at $10.
+  const isOnline = card?.type === 'online';
+  const isFirstTopup = !!card && !isOnline && card.activation_pending && (card.balance_usd ?? 0) <= 0;
+  const minimum = isOnline ? 5 : isFirstTopup ? 10 : 9;
   const parsed = Number(amount);
   const valid = Number.isFinite(parsed) && parsed >= minimum;
 
@@ -148,7 +151,7 @@ export function TopupDrawer({
               </button>
             ))}
           </div>
-          <Field label="Amount (USD)" hint={isFirstTopup ? 'First top-up must be at least $10 (Vibed first_topup_min_usd).' : 'Later top-ups must be at least $9.'} error={!valid ? `Enter a top-up amount of at least $${minimum}.` : null}>
+          <Field label="Amount (USD)" hint={isOnline ? 'Online shopping virtual cards top up from $5.' : isFirstTopup ? 'First top-up must be at least $10 (Vibed first_topup_min_usd).' : 'Later top-ups must be at least $9.'} error={!valid ? `Enter a top-up amount of at least $${minimum}.` : null}>
             <Input
               type="number"
               inputMode="decimal"

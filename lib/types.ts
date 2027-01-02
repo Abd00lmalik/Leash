@@ -21,6 +21,13 @@ export interface VirtualCard {
   purpose: string | null;
   /** Mode stamp from the DB: true = sandbox money, false = live USDC. */
   is_test: boolean;
+  /**
+   * Card type, pass-through from Vibed on card detail / create responses
+   * ('standard' | 'online'). Not a stored column: online cards top up from
+   * $5 and need no switch-on wait, so the UI needs the type for correct
+   * minimums. Absent on list responses.
+   */
+  type?: 'standard' | 'online' | string | null;
   created_at: string;
   updated_at: string;
 }

@@ -172,7 +172,7 @@ export async function POST(req: Request) {
         raw_payload: data,
         is_test: isTest,
       });
-      return Response.json({ card, charged_usd: data.charged_usd ?? null, api_balance_usd: data.balance_usd ?? null }, { status });
+      return Response.json({ card: { ...card, type: body.type }, charged_usd: data.charged_usd ?? null, api_balance_usd: data.balance_usd ?? null }, { status });
     }
 
     return Response.json(

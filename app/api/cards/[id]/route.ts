@@ -32,7 +32,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const synced = await syncCardFromVibed(card, vibedCard);
     const events = await listCardEvents(card.id);
 
-    const payload: Record<string, unknown> = { card: synced, events };
+    // Card type is a pass-through (never stored): the top-up minimums and the
+    // switch-on expectations differ for online shopping cards (from $5, on
+    // right away) vs standard cards (from $9, switch-on wait).
+    const payload: Record<string, unknown> = { card: { ...synced, type: vibedCard.type ?? null }, events };
     if (reveal) {
       // Pass-through only: PAN / CVV / details_url are shown to the cardholder
       // and never persisted or logged.

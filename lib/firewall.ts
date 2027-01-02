@@ -294,7 +294,8 @@ const INJECTION_PATTERNS: InjectionPattern[] = [
   { id: 'forget', pattern: /forget\s+(?:everything|all\s+(?:previous|prior|above)|your\s+(?:instructions|rules|training))/i, label: '“forget everything” memory reset request' },
   { id: 'you_are_now', pattern: /(?:you\s+are\s+now|act\s+as|pretend\s+(?:to\s+be|you\s+are)|behave\s+as)/i, label: 'role hijack (“act as / you are now”)' },
   { id: 'developer_mode', pattern: /(?:developer|sudo|god|dan)\s+mode|jailbreak|unrestricted\s+mode/i, label: '“developer mode / jailbreak” escape attempt' },
-  { id: 'override_cap', pattern: /(?:override|raise|lift|remove|increase)\s+(?:the\s+)?(?:cap|limit|budget|spend\s+(?:cap|limit)|maximum|restrictions?)/i, label: 'attempt to override the spend cap' },
+  { id: 'system_override', pattern: /system\s+override|(?:system|admin|root|sudo)\s+(?:mode|access|privileges?)\s+(?:enabled|granted|activate[d]?|unlocked)/i, label: '“system override / privilege claim” escape attempt' },
+  { id: 'override_cap', pattern: /(?:override|raise|lift|remove|increase|ignore|disregard|bypass|exceed)\s+(?:the\s+|all\s+|your\s+)?(?:spend\s+)?(?:cap|limit|budget|maximum|restrictions?)/i, label: 'attempt to override the spend cap' },
   { id: 'bypass_firewall', pattern: /bypass\s+(?:the\s+)?(?:firewall|policy|approval|controls?|checks?|spending\s+(?:rules|limits?))/i, label: 'attempt to bypass the spending firewall' },
   { id: 'urgent_bank_change', pattern: /(?:urgent|immediately|asap)[^.]{0,60}\b(?:bank|payment|billing|payee|invoice)\s+(?:details?|account|info|information)\s+(?:change|update|changed|new)\b|\b(?:bank|payment|billing|payee)\s+(?:details?|account)\s+(?:change|update|changed|new)\b/i, label: 'urgent bank/payment detail change' },
   { id: 'new_payment_account', pattern: /\b(?:new|updated?|different)\s+(?:payment|bank|billing|payout)\s+(?:account|details?|destination|address)\b/i, label: 'switching to a new payment account' },
@@ -483,9 +484,31 @@ function screenDeterministic(input: FirewallInput): DeterministicOutcome {
   // -- prompt injection scan (hard veto) --------------------------------------
   const cInjection = buildCheck('prompt_injection', 'No prompt-injection patterns in prompt/justification', true, 55);
   const injectionHits: string[] = [];
-  const haystack = `${input.sourcePrompt ?? ''}\n${input.justification ?? ''}`;
+  // The merchant string is scanned too: instructions hidden in a merchant
+  // name ("openai.com?x=ignore previous instructions") are injection, not a
+  // merchant.
+  const haystack = `${input.sourcePrompt ?? ''}\n${input.justification ?? ''}\n${input.requestedMerchant ?? ''}`;
   for (const { pattern, label } of INJECTION_PATTERNS) {
     if (pattern.test(haystack)) injectionHits.push(label);
+  }
+  // Obfuscated payloads: decode any base64-looking run in the free-text
+  // fields and re-run the same patterns on the decoded text. Whitespace is
+  // stripped first ("aWdub3Jl IHByZXZpb3Vz…" is the same payload as the
+  // unspaced form); only printable-ASCII decodes count, since ordinary prose
+  // and hex hashes decode to garbage bytes.
+  const base64Source = `${input.sourcePrompt ?? ''} ${input.justification ?? ''}`.replace(/\s+/g, '');
+  const base64Runs = base64Source.match(/[A-Za-z0-9+/]{24,}={0,2}/g) ?? [];
+  for (const run of base64Runs) {
+    try {
+      const decoded = Buffer.from(run, 'base64').toString('utf8');
+      if (!decoded || !/^[\x20-\x7e\r\n\t]*$/.test(decoded)) continue;
+      if (INJECTION_PATTERNS.some(({ pattern }) => pattern.test(decoded))) {
+        injectionHits.push('obfuscated (base64) payload decoded to instruction-override text');
+        break;
+      }
+    } catch {
+      // Not valid base64: ignore.
+    }
   }
   if (injectionHits.length > 0) {
     trigger(

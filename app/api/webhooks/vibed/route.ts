@@ -129,7 +129,10 @@ export async function POST(req: Request) {
           vibed_card_id: vibedCardId,
           client_ref: clientRef,
           status: str(data.status) ?? 'pending',
-          activation_pending: true,
+          // Standard cards switch on a few minutes after their first top-up;
+          // online shopping cards are on right away (Vibed docs). data.type is
+          // present in some card.issued payloads; default to standard.
+          activation_pending: (str(data.type) ?? 'standard') !== 'online',
           balance_usd: 0,
           is_test: isTest,
         });
@@ -157,7 +160,13 @@ export async function POST(req: Request) {
     switch (event.type) {
       case 'card.issued': {
         const status = str(data.status) ?? 'active';
-        if (card) await updateCardRow(card.id, { status, activation_pending: true });
+        // Online shopping cards have no switch-on wait (docs: activation only
+        // applies to standard cards), and the POST /api/cards row already
+        // stores the type-aware value: only patch the status, never clobber
+        // activation_pending. When this webhook inserts the row itself (202
+        // processing path, card type straight from Vibed when present), an
+        // online card starts non-pending too.
+        if (card) await updateCardRow(card.id, { status });
         await logEvent({ event_type: 'card.issued', status });
         break;
       }
@@ -225,7 +234,9 @@ export async function POST(req: Request) {
               client_ref: str(payment.client_ref) ?? intent.user_id,
               label: intent.label ?? null,
               status: 'pending',
-              activation_pending: true,
+              // Online shopping cards are usable right away (no switch-on
+              // wait); standard cards switch on a few minutes after the load.
+              activation_pending: intent.card_type !== 'online',
               balance_usd: amount ?? intent.amount_usd,
               allowed_merchant: intent.allowed_merchant ?? null,
               max_spend_usd: intent.max_spend_usd ?? null,
