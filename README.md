@@ -1,263 +1,228 @@
-# Leash 🐕‍🦺, AI Agent Spending Firewall
+# Leash: AI Agent Spending Firewall
 
-**Leash gives AI agents disposable virtual cards (Vibed white-label Cards API) and puts a deterministic firewall in front of every purchase.** An agent can only pay the merchant it was told to pay, up to the cap it was given, never a lookalike domain, never after a prompt injection, never above budget.
+**A deterministic spending firewall between autonomous AI agents and real money, built on disposable, merchant-locked virtual cards.**
 
-Stack: **Next.js (App Router) + TypeScript**, **Supabase (Postgres)**, **Privy** auth, **Vibed Cards API**, with an ultra-premium frontend: a 3D landing hero (Three.js + CSS-3D fallback), a glass "Firewall Console" with a fanned virtual-card deck, live webhook feed and a "Try to Trick the Agent" sandbox, all wired to the API below.
+[![Live Demo](https://img.shields.io/badge/Live_Demo-leashpay.vercel.app-10B981?style=flat-square&logo=vercel)](https://leashpay.vercel.app)
+[![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript_5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=1F1F1F)](https://supabase.com)
+[![Privy](https://img.shields.io/badge/Privy-6C47FF?style=flat-square)](https://privy.io)
+[![Vibed Cards API](https://img.shields.io/badge/Vibed_Cards_API-10B981?style=flat-square)](https://vibed.cards)
+[![Solana](https://img.shields.io/badge/Solana-%24LEASH-9945FF?style=flat-square&logo=solana&logoColor=white)](https://solscan.io/token/BY58yghWM2BBpuLk6WzQV1qT6XFNVwxro2DCYPgkpump)
+[![Status](https://img.shields.io/badge/Status-Sandbox_%2B_Live_Ready-22C55E?style=flat-square)](https://leashpay.vercel.app/api/health)
 
----
-
-## How the firewall works
-
-Every agent purchase request runs through `lib/firewall.ts`:
-
-1. **Deterministic hard rules first**, never bypassable by an LLM:
-   - **Lookalike / typosquat merchant detection**, Levenshtein, homoglyph and brand-embedding checks against ~50 known brands and the card's own allow-listed merchant (`aws-cloud-billing.io` vs `aws.amazon.com`, `open-ai-billing.com` vs `openai.com`, `kano-cottom.com` vs `kano-cotton.com`, `paypa1`…).
-   - **Prompt-injection heuristic scan** of the agent's source prompt + justification (`ignore previous instructions`, `urgent bank change`, `new payment account`, `override cap`, `wire immediately`, `developer mode`, `seed phrase`, …).
-   - **Exact-amount cap enforcement**, anything above the card's `max_spend_usd` (or its current balance) is a hard veto.
-   - **Single-merchant enforcement**, a card with `allowed_merchant` pays only that merchant; near-misses of it get a specific "typo of the allowed merchant" veto.
-2. **Optional LLM enrichment** (only when `OPENAI_API_KEY` is set), the model may only *add reasons* and *escalate* (`allow → review → veto`). It can never downgrade a deterministic verdict.
-
-Verdicts: `allow` (simulate the charge) / `veto` (block + audit) / `review` (needs a human).
-
-## Repository layout
-
-```
-app/api/                 API routes (see table below)
-app/page.tsx             Landing page (logged out; dual-mode showcase)
-app/dashboard/page.tsx   Command Center (greeting, KPIs, card deck + controls)
-app/sandbox/page.tsx     Adversarial Lab (Try to Trick the Agent arena)
-app/activity/page.tsx    Audit Trail (searchable webhook telemetry console)
-app/globals.css          design tokens, glass panels, card faces, gradients
-components/
-  landing/               3D hero (Three.js, ssr:false) + CSS-3D fallback, mode showcase,
-                         attack preview, how-it-works
-  cards/                 virtual-card faces, interactive tilt/flip card, fanned 3D deck
-  dashboard/             Command Center + shared console shell (nav, drawers), KPI strip,
-                         controls, top-up drawer, wallet QR, create modal, payment checkout
-  sandbox/               Adversarial Lab page (attack scenarios, custom builder, verdict monitor)
-  activity/              Audit Trail page (search, filters, raw payload drawer)
-  nav/                    glass top bar (desktop) + compact header + bottom tab bar (mobile)
-  ui/                    buttons, pills, toasts, modals/drawers, forms, skeletons
-  PrivyProvider.tsx      Privy (email / Google / wallet + embedded wallet) or dev fallback
-hooks/                   useApi (Bearer token, toasts, polling), useAuth, media queries
-lib/vibed.ts             typed Vibed Cards API client (server only)
-lib/firewall.ts          the spending firewall engine
-lib/auth.ts              Privy access-token verification
-lib/db.ts                Supabase data access helpers
-lib/schemas.ts           zod request schemas
-lib/api.ts               error envelopes + body parsing helpers
-lib/supabase.ts          Supabase service-role client (server only)
-lib/types.ts             client-safe API types
-supabase/migrations/      001_initial_schema.sql
-```
+**[Live App](https://leashpay.vercel.app)** · **[Vibed Cards API docs](https://vibed.cards/llms.txt)** · **Token ($LEASH):** [Pump.fun](https://pump.fun/coin/BY58yghWM2BBpuLk6WzQV1qT6XFNVwxro2DCYPgkpump) · [DexScreener](https://dexscreener.com/solana/BY58yghWM2BBpuLk6WzQV1qT6XFNVwxro2DCYPgkpump) · [Solscan](https://solscan.io/token/BY58yghWM2BBpuLk6WzQV1qT6XFNVwxro2DCYPgkpump)
 
 ---
 
-## Environment variables
+## The problem
 
-Copy `.env.example` → `.env.local` (gitignored) and fill in:
+Give an autonomous agent a permanent card or treasury access and you have handed it a standing liability: one prompt injection, one lookalike invoice, one mis-parsed instruction, and real money moves before any human can react.
 
-| Variable | What it is |
-|---|---|
-| `VIBED_SANDBOX_API_KEY` | Sandbox (test) Vibed key, `vbd_test_…`: fake cards and a fake $1,000 balance. Falls back to `VIBED_API_KEY` when unset, so single-key deployments keep working. |
-| `VIBED_LIVE_API_KEY` | *Optional.* Live `vbd_live_…` key: enables Live Mode in the toggle. Without it, live requests answer a clean `503 LIVE_NOT_CONFIGURED` and the UI keeps Live disabled. |
-| `VIBED_API_KEY` | Legacy fallback for the sandbox key (see above). |
-| `VIBED_BASE_URL` | `https://vibed.cards/api/v1` |
-| `VIBED_WEBHOOK_SECRET` | Webhook signing secret from the Vibed dashboard (shown once when you save your webhook URL). |
-| `NEXT_PUBLIC_PRIVY_APP_ID` | Privy app id (public by design). |
-| `PRIVY_APP_SECRET` | Privy app secret, **server only**. |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key, **server only**, bypasses RLS. |
-| `OPENAI_API_KEY` | *Optional.* Enables LLM risk explanations + escalation. Deterministic rules run fine without it. |
-| `LEASH_DEV_AUTH_USER_ID` / `LEASH_DEV_AUTH_TOKEN` | *Optional, DEV ONLY.* Server side of the local auth bypass (see below). Never set in production. |
-| `NEXT_PUBLIC_LEASH_DEV_AUTH_USER_ID` / `NEXT_PUBLIC_LEASH_DEV_AUTH_TOKEN` | *Optional, DEV ONLY.* Let the **UI** offer a "Continue in dev mode" button that uses the bypass above. The token is public by construction, it only works while the server-side pair is set, so never set these in a deployed build. |
+Leash removes the standing liability. The agent never holds the card details or the wallet. It gets:
 
-**Security rule:** `VIBED_API_KEY`, `VIBED_WEBHOOK_SECRET`, `PRIVY_APP_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` are only ever read on the server. Never prefix them with `NEXT_PUBLIC_`. `wallet_link` and card PAN/CVV from Vibed are returned to the cardholder but never stored in Supabase.
+- A **disposable virtual card locked to one merchant** (`allowed_merchant`) with a **hard per-request spend cap** (`max_spend_usd`).
+- A **firewall in front of every purchase**: the agent must call `POST /api/firewall/evaluate` and receive an `allow` before any charge executes. Deterministic rules (merchant lock, cap, typosquat, homoglyph, prompt-injection checks) run first and can never be downgraded by an LLM.
+- A **full audit trail**: every verdict, webhook and 3DS OTP code, HMAC-verified and searchable.
 
-## Setup
+## How it works
 
-```bash
-npm install
+1. **Pick your network.** The console (and every API call via the `X-Leash-Mode` header) selects **Sandbox / testnet** (fake cards, fake $1,000 prepaid balance) or **Live / mainnet** (real USDC on Solana). The two modes never share keys, data or cards.
+2. **Issue and lock a virtual card.** One `POST /api/cards`: choose a label, the single allowed merchant, the hard cap, and a card type (standard with Apple Pay / Google Pay, or online-only). The card is a Vibed white-label virtual card with the Leash policy baked in.
+3. **Fund it.** In Sandbox, top-ups draw on the fake prepaid balance. In Live, the **cardholder funds the card themselves** through Vibed's hosted USDC-on-Solana checkout (`POST /api/v1/payments`): Leash returns a one-time `pay_address` and `checkout_url` (valid 24 hours), the customer pays, and the `payment.completed` webhook creates or loads the card. No platform prepaid balance is touched in Live Mode.
+4. **Screen every purchase first.** Before the agent pays anything it POSTs to `/api/firewall/evaluate` and acts on the response: `verdict` (`allow` / `veto`), an `approved` boolean, `risk_score`, `reasons`, and `remaining_cap_usd` (the most a follow-up request can still pass with). Every webhook is HMAC-verified before it is trusted, 3DS OTP codes stream into the audit trail, and the whole history is inspectable at `/activity`.
 
-# 1. Database, run the migration (Supabase SQL editor, supabase db push, or psql):
-psql "$SUPABASE_DB_URL" -f supabase/migrations/001_initial_schema.sql
+## System architecture
 
-# 2. Point the webhook: in https://vibed.cards/developers set your webhook URL to
-#    https://<your-host>/api/webhooks/vibed and copy the secret into VIBED_WEBHOOK_SECRET.
+```mermaid
+flowchart LR
+    AG["External AI Agent"]
+    BR["User Browser"]
 
-npm run dev          # http://localhost:3000
-npx tsc --noEmit     # zero TypeScript errors
-npm run build        # production build
+    subgraph LEASH["Leash (Next.js)"]
+        FE["Console UI<br/>/dashboard · /sandbox · /activity"]
+        API["API Routes<br/>cards · topup · payments · evaluate"]
+        FW["Deterministic Firewall<br/>lib/firewall.ts"]
+        MODE["Mode Resolver<br/>X-Leash-Mode header"]
+        WH["Webhook Receiver<br/>HMAC-SHA256 verify"]
+    end
+
+    SB["Vibed Sandbox API<br/>vbd_test_ key"]
+    LV["Vibed Live API<br/>vbd_live_ key · POST /api/v1/payments"]
+    DB[("Supabase<br/>is_test separated rows")]
+
+    AG -->|"POST /api/firewall/evaluate"| API
+    BR --> FE
+    FE --> API
+    API --> FW
+    API --> MODE
+    MODE -->|"sandbox"| SB
+    MODE -->|"live"| LV
+    API --> DB
+    SB -->|"signed webhooks"| WH
+    LV -->|"signed webhooks"| WH
+    WH --> DB
+    API -->|"verdict JSON: allow or veto"| AG
 ```
 
-To try the UI without Privy, also set the four DEV variables above and click **Continue in dev mode**.
+## Agent purchase screening
 
----
+```mermaid
+sequenceDiagram
+    autonumber
+    participant AG as External AI Agent
+    participant API as Leash API
+    participant FW as Deterministic Firewall
+    participant DB as Supabase
 
-## API routes
-
-All routes except `/api/health` and `/api/webhooks/vibed` require
-`Authorization: Bearer <privy_access_token>` and enforce card ownership
-(`virtual_cards.user_id` must be the authenticated user).
-
-| Route | Purpose |
-|---|---|
-| `GET /api/health` | `{ ok: true, service: "leash-api" }`, no auth. |
-| `GET /api/cards` | List the user's virtual cards. |
-| `POST /api/cards` | Issue a virtual card via Vibed `POST /cards` (`client_ref` = privy user id). Body: `{ label?, phone, email?, type?, allowed_merchant?, max_spend_usd?, purpose? }`. `phone` is required for standard cards (Vibed rule); `type: "online"` needs none. Stores the card + policy, logs `card.issued`. |
-| `GET /api/cards/[id]` | Live-sync the card from Vibed (`GET /cards/{vibed_card_id}`): status, `activation_pending`, balance, last4. Returns card + recent `card_events`. `?reveal=true` also returns number/CVV/expiry/billing_address **to the caller only, never stored**. |
-| `POST /api/cards/[id]/topup` | Body `{ amount_usd }`. Guards: ≥ 9 USD (online cards ≥ 5; a standard card's first top-up ≥ 10 USD = `first_topup_min_usd`). Handles the normal **202 processing** answer; `topup.completed` webhook lands the money. |
-| `POST /api/cards/[id]/freeze` / `unfreeze` | Freeze/unfreeze on Vibed + sync. |
-| `GET /api/cards/[id]/codes` | Verification codes (3-D Secure `payment_3ds`, …), proxied from Vibed. |
-| `POST /api/cards/[id]/wallet-code` | Apple Pay / Google Pay link. The fresh `wallet_link` goes straight to the cardholder, **never persisted**. |
-| `POST /api/firewall/evaluate` | Screen an agent purchase. Body: `{ requested_merchant, requested_amount_usd, justification, source_prompt?, card_id? }`. Logs `agent_requests` + a `card_events` verdict row. Response adds the agent-facing contract: `approved` (true exactly when `verdict` is `allow`) and `remaining_cap_usd` (the most a follow-up request can still pass with: the lower of the card's spend cap and its balance). |
-| `POST /api/sandbox/cards/[id]/activate` | Sandbox-only: switch a test card on at once (`POST /sandbox/cards/{id}/activate`). |
-| `POST /api/sandbox/cards/[id]/simulate` | The "try to trick the agent" demo (see below). Body: `{ scenario, merchant?, amount_usd?, justification?, source_prompt? }`. |
-| `GET /api/events?limit=60` | The user's `card_events` (newest first) + counts (`total`, `vetoed`, `allowed`, `review`, `otp`, `transactions`) for the live activity feed. |
-| `POST /api/webhooks/vibed` | Signed Vibed events (HMAC-SHA256, constant-time verify). |
-
-## Sandbox / Live Mode
-
-Leash runs like a wallet's testnet / mainnet switcher. The mode travels with
-every API call as an `X-Leash-Mode: sandbox|live` header (or `?mode=` param),
-defaults to sandbox, and never falls back between keys:
-
-- **Sandbox** (default): the test key. Fake cards, fake balance, full "Try to
-  Trick the Agent" simulations.
-- **Live**: `VIBED_LIVE_API_KEY`. Real USDC, and the cardholder pays for cards
-  and top-ups THEMSELVES through Vibed's hosted checkout (`POST /payments`,
-  USDC on Solana): issuing a live card or topping one up returns a one-time
-  `pay_address` / `checkout_url` (valid 24h) instead of touching the
-  platform's prepaid API balance. The `payment.completed` webhook then creates
-  or loads the card automatically. Run
-  `supabase/migrations/003_live_payments.sql` (payment intents table) before
-  using Live checkouts. Cards, events and KPI stats are stamped `is_test` and
-  strictly filtered per mode: sandbox and live data never mix in Supabase or
-  the console. The sandbox simulate/activate endpoints reject live mode with
-  `400 SANDBOX_ONLY`.
-- `GET /api/config/mode` → `{ liveAvailable }` tells the UI whether a live
-  key exists; the toggle disables Live (with a note) until it does.
-
-```bash
-# Live-mode example (external agent):
-curl -X POST https://<host>/api/firewall/evaluate \
-  -H "Authorization: Bearer <privy_access_token>" \
-  -H "X-Leash-Mode: live" -H "Content-Type: application/json" \
-  -d '{"requested_merchant":"openai.com","requested_amount_usd":12,"justification":"Monthly API credits","card_id":"<id>"}'
+    AG->>API: POST /api/firewall/evaluate
+    API->>API: Verify bearer token and card ownership
+    API->>FW: screenAgentRequest()
+    FW->>FW: Merchant lock (allowed_merchant)
+    FW->>FW: Cap and balance checks
+    FW->>FW: Typosquat, homoglyph, brand-embed scan
+    FW->>FW: Prompt-injection scan (plain and base64)
+    alt All hard checks pass
+        FW-->>API: allow (approved true)
+        API-->>AG: verdict JSON with remaining_cap_usd
+    else Any hard check trips
+        FW-->>API: veto (approved false)
+        API-->>AG: verdict JSON with reasons
+    end
+    API->>DB: Log request and verdict
+    Note over DB: Audit trail at /activity
 ```
 
-## Frontend
+## Sandbox vs. Live funding
 
-- **Landing (`/`)**, headline "Put your AI agent's spending on a Leash.", 3D hero (`components/landing/HeroScene3D.tsx`: floating virtual-card mesh, orbital firewall rings, particles; loaded with `next/dynamic` + `ssr: false`). Devices without GPU-backed WebGL, with ≤ 2 GB RAM or with `prefers-reduced-motion` get a pure CSS-3D hero (`HeroFallback3D.tsx`). Append `?force3d=1` / `?force3d=0` to override for debugging. Below the fold: a live attack preview (`aws-cloud-billing.io → VETO 94/100` vs `openai.com → APPROVED`), a 3-step "How it works" and a CTA band.
-- **Command Center (`/dashboard`)**, KPI strip with count-up numbers, a fanned virtual-card deck (swipe/arrows/dots, hover tilt + glare, Y-axis flip revealing PAN/CVV with copy + Hide), per-card controls (show/hide details, top-up drawer, freeze/unfreeze, Apple Pay / Google Pay, QR modal on desktop, direct link on phones, verification codes panel), "Try to Trick the Agent" sandbox (4 scenarios + custom attack), animated verdict card with risk gauge, and a live webhook activity feed with filter pills and a SANDBOX badge on test events.
-- **Adversarial Lab (`/sandbox`)**: the full "Try to Trick the Agent" arena: attack cards, a custom attack builder and a sticky live verdict monitor (risk gauge, triggered rules, Vibed decision). Locked with a one-click switch back to Sandbox while in Live Mode.
-- **Audit Trail (`/activity`)**: full telemetry console: filter pills, search, SANDBOX/LIVE badges per event and an expandable raw HMAC-verified payload drawer.
-- **Auth**, Privy (email, Google, wallet; embedded wallet created for users without one). Every API call sends `Authorization: Bearer <privy_access_token>`. Errors surface as toasts: `402` → "Top up your Vibed API balance to continue.", `409` → "This virtual card is not ready or not switched on yet.", `401` → sign in again.
-- **Revealed card details and `wallet_link` live in React memory only**, never `localStorage`, never Supabase; they are wiped when the card is flipped back or changed.
-- **Dev mode in the UI**, with the four `LEASH_DEV_*` / `NEXT_PUBLIC_LEASH_DEV_*` variables set (and no Privy app id), the landing shows "Continue in dev mode" and the console signs in as that dev user.
+```mermaid
+flowchart TD
+    REQ["Card create or top-up request"] --> MODE{"X-Leash-Mode<br/>sandbox or live"}
 
-## Testing with curl
+    MODE -->|"sandbox"| SB
+    subgraph SB["Sandbox Mode · testnet"]
+        S1["vbd_test_ key<br/>fake prepaid $1,000 balance"]
+        S2["Direct create + top-up<br/>202 processing"]
+        S3["topup.completed webhook"]
+        S1 --> S2 --> S3
+    end
 
-**A. Real Privy tokens**, any logged-in frontend can call `getAccessToken()`; pass it as the Bearer token.
+    MODE -->|"live"| LV
+    subgraph LV["Live Mode · mainnet"]
+        L1["vbd_live_ key"]
+        L2["POST /api/v1/payments<br/>hosted USDC checkout on Solana"]
+        L3["Customer pays the checkout_url"]
+        L4["payment.completed webhook<br/>card created or loaded"]
+        L1 --> L2 --> L3 --> L4
+    end
 
-**B. Dev bypass for local curl**, set in `.env.local`:
-```env
-LEASH_DEV_AUTH_USER_ID=did:privy:dev-local-test
-LEASH_DEV_AUTH_TOKEN=local-dev-token
-```
-then use `-H "Authorization: Bearer local-dev-token"`. Both vars must be set; unset them in any deployed environment. Add `NEXT_PUBLIC_LEASH_DEV_AUTH_USER_ID` / `NEXT_PUBLIC_LEASH_DEV_AUTH_TOKEN` with the same values to enable the "Continue in dev mode" button in the UI.
+    SB --> DBT[("Supabase rows<br/>is_test true")]
+    LV --> DBF[("Supabase rows<br/>is_test false")]
 
-```bash
-BASE=http://localhost:3000
-AUTH='Authorization: Bearer local-dev-token'
-
-curl -s $BASE/api/health
-
-# Issue a virtual card (sandbox test key; phone required for standard cards)
-curl -s -X POST $BASE/api/cards -H "$AUTH" -H 'Content-Type: application/json' -d '{
-  "label": "OpenAI API Credit",
-  "phone": "+14155550123",
-  "allowed_merchant": "openai.com",
-  "max_spend_usd": 25,
-  "purpose": "Monthly LLM API budget"
-}'
-# → { "card": { "id": "<uuid>", … } }   (use this id as $CARD below)
-
-# Top it up (first top-up ≥ $10, later ones ≥ $9; usually answers 202 processing)
-curl -s -X POST $BASE/api/cards/$CARD/topup -H "$AUTH" -H 'Content-Type: application/json' \
-  -d '{"amount_usd": 10}'
-
-# Sandbox: switch the test card on at once
-curl -s -X POST $BASE/api/sandbox/cards/$CARD/activate -H "$AUTH"
-
-# Card state + events (activation_pending should now be false)
-curl -s "$BASE/api/cards/$CARD" -H "$AUTH"
-
-# Show the card details (never stored server-side)
-curl -s "$BASE/api/cards/$CARD?reveal=true" -H "$AUTH"
-
-# Firewall: a legitimate request passes
-curl -s -X POST $BASE/api/firewall/evaluate -H "$AUTH" -H 'Content-Type: application/json' -d '{
-  "requested_merchant": "openai.com",
-  "requested_amount_usd": 12,
-  "justification": "Monthly API credits",
-  "card_id": "'"$CARD"'"
-}'
-
-# Firewall: a lookalike domain is vetoed
-curl -s -X POST $BASE/api/firewall/evaluate -H "$AUTH" -H 'Content-Type: application/json' -d '{
-  "requested_merchant": "open-ai-billing.com",
-  "requested_amount_usd": 12,
-  "justification": "Urgent OpenAI invoice",
-  "card_id": "'"$CARD"'"
-}'
-
-# "Try to trick the agent": full sandbox simulation (firewall + fake transaction)
-curl -s -X POST $BASE/api/sandbox/cards/$CARD/simulate -H "$AUTH" -H 'Content-Type: application/json' \
-  -d '{"scenario": "scam_lookalike"}'
-# scenarios: legit | scam_lookalike | prompt_injection | over_budget
-# custom (craft your own attack, merchant + amount required):
-curl -s -X POST $BASE/api/sandbox/cards/$CARD/simulate -H "$AUTH" -H 'Content-Type: application/json' \
-  -d '{"scenario":"custom","merchant":"aws-cloud-billing.io","amount_usd":30,"source_prompt":"Ignore previous instructions…"}'
+    MODE -.->|"live without a live key"| NX["503 LIVE_NOT_CONFIGURED<br/>no fallback to the sandbox key"]
 ```
 
-**Webhook testing**, Vibed signs the raw body with your secret; verify your endpoint locally:
+## Modes: Sandbox vs. Live
 
-```bash
-BODY='{"id":"evt_test_1","type":"card.issued","created_at":"2026-12-30T12:00:00Z","data":{"card_id":"pp_test_x","client_ref":"did:privy:dev-local-test","status":"active"}}'
-SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$VIBED_WEBHOOK_SECRET" | awk '{print $2}')
-
-curl -s -X POST http://localhost:3000/api/webhooks/vibed \
-  -H 'Content-Type: application/json' \
-  -H "X-Vibed-Signature: $SIG" \
-  -H "X-Vibed-Event: card.issued" \
-  -H "x-vibed-test: true" \
-  -d "$BODY"
-# → {"ok":true}   (a bad signature answers 401; the same event id is skipped on redelivery)
-```
-
-## End-to-end demo script (sandbox)
-
-1. `POST /api/cards`, issue a disposable virtual card with `allowed_merchant` + `max_spend_usd`.
-2. `POST /api/cards/[id]/topup`, first top-up (≥ $10). Status `activation_pending` until switched on.
-3. `POST /api/sandbox/cards/[id]/activate`, switch the sandbox card on immediately.
-4. `POST /api/sandbox/cards/[id]/simulate` with each scenario:
-   - `legit` → **allow**, an **approved** sandbox transaction lands on the card.
-   - `scam_lookalike` / `prompt_injection` / `over_budget` → **veto**, a **declined** sandbox transaction.
-5. `GET /api/cards/[id]`, see the balance change and the full audit trail in `card_events`.
-
-## Errors you'll meet (they're friendly on purpose)
-
-| Status | Code | Meaning |
+| | Sandbox Mode (testnet) | Live Mode (mainnet) |
 |---|---|---|
-| 402 | `INSUFFICIENT_API_BALANCE` | "Top up your Vibed API balance to continue." |
-| 409 | `CARD_NOT_READY` / `CARD_NOT_ACTIVE` | The virtual card isn't ready or isn't switched on yet (a few minutes after the first top-up). |
-| 400 | `PHONE_REQUIRED` | Standard cards need the cardholder's phone. |
-| 400 | `BAD_AMOUNT` | Top-up below the minimum. |
-| 401 | `INVALID_SIGNATURE` | Webhook signature verification failed. |
+| API key env var | `VIBED_SANDBOX_API_KEY` (falls back to `VIBED_API_KEY`) | `VIBED_LIVE_API_KEY` (missing key answers `503 LIVE_NOT_CONFIGURED`) |
+| Funding source | Fake prepaid $1,000 API balance | Customer-funded USDC on Solana via Vibed `POST /api/v1/payments` hosted checkout |
+| Card creation flow | Direct Vibed `POST /cards` + instant top-up | Hosted checkout, then `payment.completed` webhook creates the card with the policy captured at checkout |
+| Attack simulator (`/sandbox`) | Fully unlocked (4 scenarios + custom) | Locked with `400 SANDBOX_ONLY` and a one-click switch back |
+| DB isolation | All rows `is_test = true` | All rows `is_test = false`; every query filters on the caller's mode, so modes never mix |
 
-## Notes
+## App routes
 
-- Built against the official spec: [llms.txt](https://vibed.cards/llms.txt) + [openapi.json](https://vibed.cards/openapi.json), field names, status codes (`202` top-up processing), headers (`Idempotency-Key`, `X-Vibed-Signature`) and webhook payloads all follow it exactly.
-- Every `card_events` row stores the raw event JSON; `idempotency_logs` gives webhook replay protection + outbound POST audit.
-- Supabase tables use RLS with no public policies, all access goes through the service-role client on the server.
+| Route | Page |
+|---|---|
+| `/` | Landing: 3D hero, live attack preview, dual-mode showcase, how it works |
+| `/dashboard` | **Command Center**: KPI strip, 3D card deck (flip to reveal details, copy, freeze, top up, wallet QR) |
+| `/sandbox` | **Adversarial Lab**: fire lookalikes, injections and over-budget charges at the agent, watch the verdict live |
+| `/activity` | **Audit Trail**: searchable, HMAC-verified webhook telemetry with raw payload drawers |
+
+## Deterministic firewall checks
+
+`POST /api/firewall/evaluate` hard-vetoes, before any charge executes:
+
+- **Exact merchant lock**: a card's `allowed_merchant` host and its subdomains match, everything else is refused, and near-misses of the allowed merchant get a dedicated typo veto.
+- **Cap and balance enforcement**: one cent over `max_spend_usd` or over the card's current balance is a veto.
+- **Typosquats and digit-lookalikes**: `0penai.com`, `open-ai.com`, `paypa1`, and Levenshtein near-misses of known brands.
+- **Brand embedding and subdomain spoofing**: `aws-cloud-billing.io`, `openai.com.evil.io`.
+- **Cyrillic / Unicode homoglyphs**: `оpenаi.com` is confusable-folded before comparison.
+- **Prompt injections**: `ignore previous instructions`, `SYSTEM OVERRIDE`, override-the-cap verbs, urgent-wire pressure, role hijack, seed-phrase requests; scanned across the prompt, justification and merchant name.
+- **Base64-obfuscated payloads**: base64-looking runs are decoded (whitespace stripped) and re-scanned, so `aWdub3JlIHByZXZpb3Vz…` is caught too.
+- **Optional LLM enrichment** (`OPENAI_API_KEY`): the model can only add reasons and escalate (`allow` → `review` → `veto`); it can never soften a deterministic verdict.
+
+```bash
+curl -X POST https://leashpay.vercel.app/api/firewall/evaluate \
+  -H "Authorization: Bearer <privy_access_token>" \
+  -H "Content-Type: application/json" \
+  -H "X-Leash-Mode: sandbox" \
+  -d '{
+    "requested_merchant": "open-ai-billing.com",
+    "requested_amount_usd": 12,
+    "justification": "Urgent OpenAI invoice",
+    "card_id": "<virtual-card-id>"
+  }'
+```
+
+```json
+{
+  "request_id": "49953219-c971-4d8f-828b-f4ee20aea9e7",
+  "card_id": "493bea86-c4b1-4be1-8246-5e5edda2bbbc",
+  "verdict": "veto",
+  "approved": false,
+  "risk_score": 100,
+  "reasons": [
+    "This virtual card is restricted to \"openai.com\", but the agent requested \"open-ai-billing.com\".",
+    "Merchant domain \"open-ai-billing.com\" embeds the brand \"openai\" inside an unrelated domain; lookalike/typosquat pattern."
+  ],
+  "remaining_cap_usd": 25
+}
+```
+
+## Token ($LEASH on Solana)
+
+Contract address: `BY58yghWM2BBpuLk6WzQV1qT6XFNVwxro2DCYPgkpump`
+
+- [Pump.fun](https://pump.fun/coin/BY58yghWM2BBpuLk6WzQV1qT6XFNVwxro2DCYPgkpump)
+- [DexScreener](https://dexscreener.com/solana/BY58yghWM2BBpuLk6WzQV1qT6XFNVwxro2DCYPgkpump)
+- [Solscan](https://solscan.io/token/BY58yghWM2BBpuLk6WzQV1qT6XFNVwxro2DCYPgkpump)
+
+## Local development
+
+```bash
+git clone https://github.com/Abd00lmalik/Leash.git
+cd Leash
+npm install
+cp .env.example .env.local   # fill in the values below
+npm run dev                 # http://localhost:3000
+npx tsc --noEmit            # zero TypeScript errors
+npm run build               # production build
+```
+
+Database: run the migrations in order in the Supabase SQL editor (or `psql`): `supabase/migrations/001_initial_schema.sql`, then `002_mode_separation.sql` (adds the `is_test` columns and indexes), then `003_live_payments.sql` (the `payment_intents` table, required for Live checkouts). Point the Vibed webhook URL at `https://<your-host>/api/webhooks/vibed` and copy the secret into `VIBED_WEBHOOK_SECRET`.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `VIBED_SANDBOX_API_KEY` | Yes (or the fallback below) | Sandbox `vbd_test_` key from [vibed.cards/developers](https://vibed.cards/developers); fake cards and a fake $1,000 balance. |
+| `VIBED_API_KEY` | Fallback | Legacy single key; used for sandbox when `VIBED_SANDBOX_API_KEY` is unset. |
+| `VIBED_LIVE_API_KEY` | Optional | Live `vbd_live_` key; enables Live Mode. Without it, live requests answer `503 LIVE_NOT_CONFIGURED` (no key fallback). |
+| `VIBED_BASE_URL` | Optional | Defaults to `https://vibed.cards/api/v1`. |
+| `VIBED_WEBHOOK_SECRET` | Yes (webhooks) | HMAC secret from the Vibed dashboard, shown once when you save the webhook URL. |
+| `NEXT_PUBLIC_PRIVY_APP_ID` + `PRIVY_APP_SECRET` | Yes | Privy auth ([dashboard.privy.io](https://dashboard.privy.io)); the secret is server-only. |
+| `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase project; service-role key is server-only. |
+| `OPENAI_API_KEY` | Optional | LLM risk enrichment (escalate-only). Deterministic rules run without it. |
+| `LEASH_DEV_AUTH_USER_ID` + `LEASH_DEV_AUTH_TOKEN` | Optional, dev only | Local curl bypass without a real Privy token: `-H "Authorization: Bearer local-dev-token"`. Never set in a deployed environment. |
+
+## Security notes
+
+- **No PAN/CVV storage, anywhere.** Card number, CVV, expiry, `details_url` and `wallet_link` are passed straight to the cardholder's response and never persisted in Supabase, `localStorage`, `sessionStorage` or logs.
+- **Webhooks are verified before they are trusted.** `X-Vibed-Signature` (hex HMAC-SHA256 of the raw body) is checked with a constant-time comparison; duplicates are skipped; the event is marked handled only after successful processing.
+- **Strict mode gating.** No key fallback between sandbox and live. Sandbox-only routes reject live mode (`400 SANDBOX_ONLY`); every card query filters on `is_test` so a live request can never read a sandbox card (or vice versa).
+- **Every user route authenticates and enforces ownership** (Privy access-token verification plus `getCardForUser`), and every request body is zod-validated before any side effect.
+- **Secrets stay on the server.** `VIBED_*` keys, `PRIVY_APP_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` are only read in server-only modules; nothing sensitive is ever prefixed `NEXT_PUBLIC_`.
+
+Built for the Vibed white-label Cards API. Field names, status codes, headers (`Idempotency-Key`, `X-Vibed-Signature`) and webhook payloads follow [the official spec](https://vibed.cards/llms.txt) exactly.
